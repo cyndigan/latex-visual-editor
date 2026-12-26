@@ -12,7 +12,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 const root = path.resolve(import.meta.dirname, '..')
-const sourceFixture = path.join(root, 'examples', 'test-document.tex')
+const sourceFixture = path.join(
+  root,
+  'scripts',
+  'fixtures',
+  'test-document.tex'
+)
 const code = await downloadAndUnzipVSCode('1.95.0')
 const userDataDir = await mkdtemp(path.join(tmpdir(), 'latex-visual-editor-'))
 const overleafKeybindingsEnabled = !process.argv.includes('--disabled')
