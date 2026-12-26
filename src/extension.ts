@@ -19,6 +19,7 @@ import {
 } from './extension/editorViewState'
 import {
   buildWithLatexWorkshop,
+  findWorkshopExtension,
   installReverseSyncTeXHandler,
   syncTeXWithLatexWorkshop,
 } from './extension/latexWorkshop'
@@ -50,25 +51,7 @@ export function activate(context: vscode.ExtensionContext): void {
   for (const document of vscode.workspace.textDocuments) {
     syncTexAssociationForDocument(document)
   }
-  void installReverseSyncTeXHandler(async (record, data) => {
-    const uri = vscode.Uri.file(record.input)
-    const visualPanel = visualEditorProvider.getPanel(uri)
-    if (!visualPanel) return false
-
-    const document = await vscode.workspace.openTextDocument(uri)
-    const [line, character] = locateReverseSyncPosition(
-      document,
-      record.line - 1,
-      record.column,
-      data.textBeforeSelection,
-      data.textAfterSelection
-    )
-    const position = new vscode.Position(line, character)
-    return visualEditorProvider.revealSelection(uri, {
-      anchor: document.offsetAt(position),
-      head: document.offsetAt(position),
-    })
-  }).then(disposable => context.subscriptions.push(disposable))
+  void installReverseSyncTeX(context, visualEditorProvider)
 
   const refreshWebviews = () => {
     const count = visualEditorProvider.refreshWebviews()
@@ -244,6 +227,41 @@ export function activate(context: vscode.ExtensionContext): void {
       void texEditorAssociation.update({ requestedByUser: true })
     })
   )
+}
+
+/**
+ * Opens reverse SyncTeX targets in the visual editor. LaTeX Workshop is
+ * optional, so its absence or an unsupported version must not cause errors.
+ */
+async function installReverseSyncTeX(
+  context: vscode.ExtensionContext,
+  visualEditorProvider: LatexVisualEditorProvider
+): Promise<void> {
+  if (!findWorkshopExtension()) return
+  try {
+    const handler = await installReverseSyncTeXHandler(async (record, data) => {
+      const uri = vscode.Uri.file(record.input)
+      const visualPanel = visualEditorProvider.getPanel(uri)
+      if (!visualPanel) return false
+
+      const document = await vscode.workspace.openTextDocument(uri)
+      const [line, character] = locateReverseSyncPosition(
+        document,
+        record.line - 1,
+        record.column,
+        data.textBeforeSelection,
+        data.textAfterSelection
+      )
+      const position = new vscode.Position(line, character)
+      return visualEditorProvider.revealSelection(uri, {
+        anchor: document.offsetAt(position),
+        head: document.offsetAt(position),
+      })
+    })
+    context.subscriptions.push(handler)
+  } catch (error) {
+    console.warn('Reverse SyncTeX is unavailable in the visual editor', error)
+  }
 }
 
 function locateReverseSyncPosition(

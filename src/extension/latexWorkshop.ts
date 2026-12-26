@@ -105,8 +105,11 @@ export async function buildWithLatexWorkshop(
     throw new Error(`Could not save ${document.fileName} before building.`)
   }
 
+  if (!findWorkshopExtension()) {
+    throw new Error('LaTeX Workshop is not installed.')
+  }
   const rootFile = await findRootFile(document)
-  const runtime = await getWorkshopRuntime()
+  const runtime = await findWorkshopRuntime()
   const configuration = vscode.workspace.getConfiguration(
     'latex-workshop',
     document.uri
@@ -214,10 +217,25 @@ export async function installReverseSyncTeXHandler(
   })
 }
 
-async function getWorkshopRuntime(): Promise<WorkshopRuntime> {
-  const extension =
+export function findWorkshopExtension(): vscode.Extension<unknown> | undefined {
+  return (
     vscode.extensions.getExtension('James-Yu.latex-workshop') ??
     vscode.extensions.getExtension('james-yu.latex-workshop')
+  )
+}
+
+/** Returns LaTeX Workshop's internal state when this version exposes it. */
+async function findWorkshopRuntime(): Promise<WorkshopRuntime | undefined> {
+  try {
+    return await getWorkshopRuntime()
+  } catch (error) {
+    console.warn('Could not access LaTeX Workshop', error)
+    return undefined
+  }
+}
+
+async function getWorkshopRuntime(): Promise<WorkshopRuntime> {
+  const extension = findWorkshopExtension()
   if (!extension) throw new Error('LaTeX Workshop is not installed.')
   await extension.activate()
 
@@ -287,10 +305,14 @@ async function computeReverseSyncTeX(
 }
 
 function setBuildStatus(
-  runtime: WorkshopRuntime,
+  runtime: WorkshopRuntime | undefined,
   icon: string,
   message: string
 ): void {
+  if (!runtime) {
+    vscode.window.setStatusBarMessage(`$(${icon}) ${message}`, 5000)
+    return
+  }
   const logger = runtime.log('VisualEditor')
   logger.showStatus()
   logger.refreshStatus(icon, 'statusBar.foreground', message)
