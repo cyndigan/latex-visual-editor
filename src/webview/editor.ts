@@ -308,6 +308,10 @@ window.addEventListener('message', event => {
       refreshVisualDecorations()
       break
     }
+    case 'resourcesChanged':
+      // Keep showing the current preview until the new one is available.
+      message.paths.forEach(requestResource)
+      break
     case 'imageInserted': {
       const resolve = pendingImages.get(message.requestId)
       if (!resolve) break
@@ -756,11 +760,15 @@ function applyHostChange(changes: ChangeSet): void {
 function previewByPath(path: string): PreviewPath | null {
   if (resourceCache.has(path)) return resourceCache.get(path) ?? null
   if (![...pendingResources.values()].includes(path)) {
-    const requestId = requestIdFor('resource')
-    pendingResources.set(requestId, path)
-    vscode.postMessage({ type: 'resolveResource', requestId, path })
+    requestResource(path)
   }
   return null
+}
+
+function requestResource(path: string): void {
+  const requestId = requestIdFor('resource')
+  pendingResources.set(requestId, path)
+  vscode.postMessage({ type: 'resolveResource', requestId, path })
 }
 
 /**

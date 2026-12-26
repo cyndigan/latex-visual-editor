@@ -126,6 +126,9 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
       edits.documentChanged()
     })
 
+    const resourceWatcher = watchResources(workspaceFolder, imageFiles, paths =>
+      void post({ type: 'resourcesChanged', paths })
+    )
     const metadataListener = metadataIndex.onDidChange(async () => {
       await post({ type: 'metadataChanged', metadata: await currentMetadata() })
     })
@@ -240,6 +243,7 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
       this.panelDocuments.delete(panel)
       this.tableSelections.delete(panel)
       documentListener.dispose()
+      resourceWatcher.dispose()
       metadataListener.dispose()
       configurationListener.dispose()
       messageListener.dispose()
@@ -450,7 +454,8 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
       type: 'resourceResolved',
       requestId: message.requestId,
       path: message.path,
-      url: webview.asWebviewUri(uri).toString(),
+      // Changes with the file, so that the webview does not reuse old contents.
+      url: `${webview.asWebviewUri(uri)}?v=${stat.mtime}-${stat.size}`,
       extension: path.extname(uri.fsPath).slice(1),
       text,
     } satisfies HostToWebviewMessage)
@@ -540,6 +545,43 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
 </body>
 </html>`
   }
+}
+
+/**
+ * Reports previewed files that are created, changed or deleted.
+ */
+function watchResources(
+  workspaceFolder: vscode.WorkspaceFolder | undefined,
+  imageFiles: ImageFileService,
+  onChange: (paths: string[]) => void
+): vscode.Disposable {
+  // Without a workspace, avoid watching everything below the file's directory.
+  const watcher = vscode.workspace.createFileSystemWatcher(
+    new vscode.RelativePattern(
+      imageFiles.resourceRoot,
+      workspaceFolder ? '**/*' : '*'
+    )
+  )
+  const changed = new Set<string>()
+  let timer: NodeJS.Timeout | undefined
+  const schedule = (uri: vscode.Uri) => {
+    const paths = imageFiles.pathsAffectedBy(uri)
+    if (!paths.length) return
+    paths.forEach(graphicsPath => changed.add(graphicsPath))
+    if (timer) clearTimeout(timer)
+    // Programs often write a file in several steps.
+    timer = setTimeout(() => {
+      onChange([...changed])
+      changed.clear()
+    }, 200)
+  }
+  watcher.onDidCreate(schedule)
+  watcher.onDidChange(schedule)
+  watcher.onDidDelete(schedule)
+  return new vscode.Disposable(() => {
+    if (timer) clearTimeout(timer)
+    watcher.dispose()
+  })
 }
 
 /**

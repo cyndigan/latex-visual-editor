@@ -86,6 +86,7 @@ export type HostToWebviewMessage =
       text?: string
       error?: string
     }
+  | { type: 'resourcesChanged'; paths: string[] }
   | {
       type: 'imageInserted'
       requestId: string

@@ -16,7 +16,9 @@ export class LstInputListingWidget extends WidgetType {
   ) {
     super()
     const preview = this.previewByPath(this.filePath)
-    this.previewKey = preview ? `${preview.extension}:${preview.text ?? ''}` : ''
+    this.previewKey = preview
+      ? `${preview.extension}:${preview.url}:${preview.text ?? ''}`
+      : ''
   }
 
   toDOM(view: EditorView): HTMLElement {

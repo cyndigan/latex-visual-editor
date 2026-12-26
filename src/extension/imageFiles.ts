@@ -16,6 +16,9 @@ const SAFE_IMAGE_EXTENSIONS = new Set([
  * Resolves and copies image files for a visual-editor document.
  */
 export class ImageFileService {
+  /** Files that could satisfy each requested path, including missing ones. */
+  private readonly requested = new Map<string, Set<string>>()
+
   constructor(
     private readonly document: vscode.TextDocument,
     private readonly workspaceFolder: vscode.WorkspaceFolder | undefined
@@ -35,6 +38,10 @@ export class ImageFileService {
     const cleanPath = graphicsPath.replace(/^['"]|['"]$/g, '')
     const candidates = await this.candidatePaths(cleanPath)
     const root = this.resourceRoot
+    this.requested.set(
+      graphicsPath,
+      new Set(candidates.map(candidate => fileKey(candidate)))
+    )
 
     for (const candidate of candidates) {
       try {
@@ -50,6 +57,14 @@ export class ImageFileService {
       }
     }
     return undefined
+  }
+
+  /** Returns requested paths whose preview may change with a file. */
+  pathsAffectedBy(uri: vscode.Uri): string[] {
+    const key = fileKey(uri)
+    return [...this.requested]
+      .filter(([, candidates]) => candidates.has(key))
+      .map(([graphicsPath]) => graphicsPath)
   }
 
   /**
@@ -165,10 +180,14 @@ async function uriExists(uri: vscode.Uri): Promise<boolean> {
   }
 }
 
+function fileKey(uri: vscode.Uri): string {
+  return path.resolve(uri.fsPath).toLowerCase()
+}
+
 function uniqueUris(uris: vscode.Uri[]): vscode.Uri[] {
   const seen = new Set<string>()
   return uris.filter(uri => {
-    const key = path.resolve(uri.fsPath).toLowerCase()
+    const key = fileKey(uri)
     if (seen.has(key)) return false
     seen.add(key)
     return true
