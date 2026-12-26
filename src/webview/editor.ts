@@ -9,11 +9,13 @@ import {
 } from '@codemirror/commands'
 import { search, searchKeymap } from '@codemirror/search'
 import {
+  type ChangeSet,
   Compartment,
   EditorSelection,
   EditorState,
   StateEffect,
   StateField,
+  Transaction,
 } from '@codemirror/state'
 import {
   Decoration,
@@ -33,7 +35,7 @@ import type {
   WebviewToHostMessage,
   WorkspaceMetadata,
 } from '../shared/messages'
-import { findMinimalTextChange } from '../shared/textChange'
+import { DocumentSync } from './documentSync'
 import type { PreviewPath } from './adapters/previewPath'
 import { LaTeXLanguage } from './visual-editor/languages/latex/latex-language'
 import {
@@ -114,7 +116,7 @@ const pendingImages = new Map<string, (path: string) => void>()
 let view: EditorView | undefined
 const selectedTheme = new Compartment()
 const overleafKeybindings = new Compartment()
-let hostVersion = 0
+let documentSync: DocumentSync | undefined
 let applyingHostDocument = false
 let viewStateFrame: number | undefined
 let restoringViewState = false
@@ -229,11 +231,20 @@ window.addEventListener('message', event => {
   const message = event.data as HostToWebviewMessage
   switch (message.type) {
     case 'initialize':
-      hostVersion = message.version
       metadata = message.metadata
       useOverleafKeybindings = message.configuration.useOverleafKeybindings
       syntaxColors = message.syntaxColors ?? {}
-      if (!view) {
+      if (!documentSync) {
+        documentSync = new DocumentSync(message.text, message.version, {
+          send: edit => vscode.postMessage(edit),
+          apply: applyHostChange,
+          onFailure: () =>
+            vscode.postMessage({
+              type: 'showError',
+              message:
+                'VS Code did not accept the latest visual editor changes, so they were undone.',
+            }),
+        })
         createEditor(
           message.text,
           message.selection,
@@ -241,18 +252,18 @@ window.addEventListener('message', event => {
           message.focusEditor
         )
       } else {
-        replaceDocumentFromHost(message.text)
+        documentSync.documentChanged({
+          type: 'documentChanged',
+          text: message.text,
+          version: message.version,
+        })
       }
       break
     case 'documentChanged':
-      // Local edits update CodeMirror immediately and increment hostVersion
-      // optimistically. Ignore acknowledgements for earlier queued edits so
-      // they cannot temporarily roll back newer input and move the cursor.
-      if (message.version < hostVersion) break
-      hostVersion = message.version
-      if (view?.state.doc.toString() !== message.text) {
-        replaceDocumentFromHost(message.text)
-      }
+      documentSync?.documentChanged(message)
+      break
+    case 'editRejected':
+      documentSync?.editRejected(message.editId)
       break
     case 'metadataChanged':
       metadata = message.metadata
@@ -414,7 +425,7 @@ function createEditor(
       showContentWhenParsed,
       EditorView.updateListener.of(update => {
         if (update.docChanged && !applyingHostDocument) {
-          sendMinimalEdit(update.startState.doc.toString(), update.state.doc.toString())
+          documentSync?.localChange(update.changes)
         }
         if (
           update.docChanged &&
@@ -668,34 +679,19 @@ function sendSelection(selection: { anchor: number; head: number }): void {
 }
 
 /**
- * Applies the smallest host document change without echoing it back.
+ * Applies a change made outside this editor without echoing it back.
  */
-function replaceDocumentFromHost(text: string): void {
+function applyHostChange(changes: ChangeSet): void {
   if (!view) return
-  const currentText = view.state.doc.toString()
-  if (currentText === text) return
-
-  const change = findMinimalTextChange(currentText, text)
   applyingHostDocument = true
   try {
-    view.dispatch({ changes: change })
+    view.dispatch({
+      changes,
+      annotations: Transaction.addToHistory.of(false),
+    })
   } finally {
     applyingHostDocument = false
   }
-}
-
-/**
- * Sends one minimal replacement covering the changed source range.
- */
-function sendMinimalEdit(before: string, after: string): void {
-  const change = findMinimalTextChange(before, after)
-
-  vscode.postMessage({
-    type: 'edit',
-    version: hostVersion,
-    ...change,
-  })
-  hostVersion += 1
 }
 
 /**

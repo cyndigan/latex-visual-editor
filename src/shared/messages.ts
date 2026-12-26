@@ -32,7 +32,14 @@ export type HostToWebviewMessage =
         source: 'source' | 'visual'
       }
     }
-  | { type: 'documentChanged'; text: string; version: number }
+  | {
+      type: 'documentChanged'
+      text: string
+      version: number
+      /** The webview edit that caused this change, if any. */
+      editId?: number
+    }
+  | { type: 'editRejected'; editId: number }
   | { type: 'metadataChanged'; metadata: WorkspaceMetadata }
   | { type: 'overleafKeybindingsChanged'; enabled: boolean }
   | { type: 'syntaxColorsChanged'; syntaxColors: Record<string, string> }
@@ -107,6 +114,9 @@ export type WebviewToHostMessage =
     }
   | {
       type: 'edit'
+      id: number
+      /** The preceding edit when it had not been confirmed yet. */
+      previousId?: number
       version: number
       from: number
       to: number

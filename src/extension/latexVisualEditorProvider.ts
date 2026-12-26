@@ -24,6 +24,7 @@ import {
 } from './editorViewState'
 import { buildWithLatexWorkshop } from './latexWorkshop'
 import { getThemeTokenColors } from './themeTokenColors'
+import { WebviewEditQueue, type EditableDocument } from './webviewEdits'
 import { WorkspaceMetadataIndex } from './workspaceMetadata'
 
 export const VISUAL_EDITOR_VIEW_TYPE = 'latexVisualEditor.editor'
@@ -92,7 +93,10 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
     this.panelDocuments.set(panel, document)
 
     const post = (message: HostToWebviewMessage) => panel.webview.postMessage(message)
-    let editQueue = Promise.resolve()
+    const edits = new WebviewEditQueue(
+      createEditableDocument(document),
+      message => void post(message)
+    )
     const initialize = () =>
       post({
         type: 'initialize',
@@ -115,11 +119,7 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
 
     const documentListener = vscode.workspace.onDidChangeTextDocument(event => {
       if (event.document.uri.toString() !== document.uri.toString()) return
-      void post({
-        type: 'documentChanged',
-        text: normalizeForWebview(document.getText()),
-        version: document.version,
-      })
+      edits.documentChanged()
     })
 
     const metadataListener = metadataIndex.onDidChange(metadata => {
@@ -156,10 +156,7 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
             setVisualEditorFocus(panel, message.focused)
             break
           case 'edit':
-            editQueue = editQueue.then(() =>
-              this.applyWebviewEdit(document, message, initialize)
-            )
-            await editQueue
+            if (await edits.enqueue(message)) this.scheduleAutoBuildSave(document)
             break
           case 'selectionChanged':
             storeEditorSelection(document.uri, {
@@ -360,47 +357,6 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
   }
 
   /**
-   * Applies a versioned minimal CodeMirror change to the VS Code document.
-   */
-  private async applyWebviewEdit(
-    document: vscode.TextDocument,
-    message: Extract<WebviewToHostMessage, { type: 'edit' }>,
-    resynchronize: () => Thenable<boolean>
-  ): Promise<void> {
-    if (message.version !== document.version) {
-      await resynchronize()
-      return
-    }
-
-    const documentLength = document.getText().length
-    if (
-      message.from < 0 ||
-      message.to < message.from ||
-      message.to > documentLength
-    ) {
-      await resynchronize()
-      return
-    }
-
-    const edit = new vscode.WorkspaceEdit()
-    edit.replace(
-      document.uri,
-      new vscode.Range(
-        document.positionAt(webviewOffsetToHost(document.getText(), message.from)),
-        document.positionAt(webviewOffsetToHost(document.getText(), message.to))
-      ),
-      document.eol === vscode.EndOfLine.CRLF
-        ? message.insert.replaceAll('\n', '\r\n')
-        : message.insert
-    )
-    if (!(await vscode.workspace.applyEdit(edit))) {
-      await resynchronize()
-      return
-    }
-    this.scheduleAutoBuildSave(document)
-  }
-
-  /**
    * Persists visual edits after an idle period so LaTeX Workshop receives the
    * same save/file-change event it uses to auto-build source-editor changes.
    */
@@ -573,6 +529,35 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`
+  }
+}
+
+/**
+ * Exposes a document with the line endings and offsets used by the webview.
+ */
+function createEditableDocument(
+  document: vscode.TextDocument
+): EditableDocument {
+  return {
+    get version() {
+      return document.version
+    },
+    getText: () => normalizeForWebview(document.getText()),
+    replace(from, to, insert) {
+      const text = document.getText()
+      const edit = new vscode.WorkspaceEdit()
+      edit.replace(
+        document.uri,
+        new vscode.Range(
+          document.positionAt(webviewOffsetToHost(text, from)),
+          document.positionAt(webviewOffsetToHost(text, to))
+        ),
+        document.eol === vscode.EndOfLine.CRLF
+          ? insert.replaceAll('\n', '\r\n')
+          : insert
+      )
+      return vscode.workspace.applyEdit(edit)
+    },
   }
 }
 

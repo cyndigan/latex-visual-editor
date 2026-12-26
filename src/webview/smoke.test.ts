@@ -5,11 +5,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 describe('visual editor webview', () => {
   let initializedText = ''
+  let sentMessages: {
+    type: string
+    id?: number
+    from?: number
+    to?: number
+    insert?: string
+  }[] = []
 
   beforeEach(() => {
     document.body.className = 'vscode-dark'
     document.body.style.setProperty('--vscode-editor-background', '#1e1e1e')
     document.body.innerHTML = '<div id="toolbar"></div><div id="editor"></div>'
+    sentMessages = []
     initializedText = String.raw`\documentclass{article}
 \begin{document}
 \section{Hello}
@@ -20,6 +28,7 @@ Text with \textbf{bold} and \(x^2\).
 \end{itemize}
 \end{document}`
     const postMessage = vi.fn((message: { type: string }) => {
+      sentMessages.push(message)
       if (message.type !== 'ready') return
       window.postMessage(
         {
@@ -204,6 +213,22 @@ Text with \textbf{bold} and \(x^2\).
     await new Promise(resolve => setTimeout(resolve, 10))
     expect(editor.state.doc.toString()).toBe(initializedText)
 
+    // Confirm the edits so far, as the extension host does.
+    let version = 1
+    const confirm = (id: number | undefined, text: string) =>
+      window.postMessage(
+        { type: 'documentChanged', text, version: ++version, editId: id },
+        '*'
+      )
+    let hostText = initializedText
+    for (const edit of sentMessages.filter(({ type }) => type === 'edit')) {
+      const { from = 0, to = 0, insert = '' } = edit
+      hostText = hostText.slice(0, from) + insert + hostText.slice(to)
+      confirm(edit.id, hostText)
+    }
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(editor.state.doc.toString()).toBe(initializedText)
+
     const typingPosition = initializedText.indexOf('Text with') + 4
     editor.dispatch({
       changes: { from: typingPosition, insert: 'a' },
@@ -214,21 +239,18 @@ Text with \textbf{bold} and \(x^2\).
       selection: EditorSelection.cursor(typingPosition + 2),
     })
     const afterRapidTyping = editor.state.doc.toString()
-    window.postMessage(
-      {
-        type: 'documentChanged',
-        text:
-          initializedText.slice(0, typingPosition) +
-          'a' +
-          initializedText.slice(typingPosition),
-        version: 2,
-      },
-      '*'
+    const typedEdits = sentMessages.filter(({ type }) => type === 'edit').slice(-2)
+    confirm(
+      typedEdits[0].id,
+      initializedText.slice(0, typingPosition) +
+        'a' +
+        initializedText.slice(typingPosition)
     )
     await new Promise(resolve => setTimeout(resolve, 10))
 
     expect(editor.state.doc.toString()).toBe(afterRapidTyping)
     expect(editor.state.selection.main.head).toBe(typingPosition + 2)
+    confirm(typedEdits[1].id, afterRapidTyping)
 
     const changedText = initializedText.replace(
       'Text with',
