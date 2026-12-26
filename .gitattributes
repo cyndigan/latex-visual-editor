@@ -1,0 +1,2 @@
+# Tests parse these files, so keep LF line endings on every platform.
+scripts/fixtures/*.tex text eol=lf
