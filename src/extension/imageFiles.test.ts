@@ -95,4 +95,20 @@ describe('image path safety', () => {
       vscode.Uri.file('C:\\workspace\\thesis\\Images\\figure.pdf')
     )
   })
+
+  it('reports which requested paths a changed file affects', async () => {
+    vi.mocked(vscode.workspace.fs.stat).mockRejectedValue(new Error('missing'))
+    const service = new ImageFileService(
+      { uri: vscode.Uri.file('C:\\paper\\main.tex') } as never,
+      undefined
+    )
+    await service.resolve('plot')
+    await service.resolve('other.png')
+
+    const affected = (file: string) =>
+      service.pathsAffectedBy(vscode.Uri.file(file))
+    expect(affected('C:\\paper\\plot.pdf')).toEqual(['plot'])
+    expect(affected('C:\\paper\\other.png')).toEqual(['other.png'])
+    expect(affected('C:\\paper\\main.aux')).toEqual([])
+  })
 })

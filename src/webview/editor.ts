@@ -6,19 +6,29 @@ import {
   history,
   historyKeymap,
   indentWithTab,
+  redo,
+  redoDepth,
+  undo,
+  undoDepth,
 } from '@codemirror/commands'
 import { search, searchKeymap } from '@codemirror/search'
 import {
+  type ChangeSet,
   Compartment,
   EditorSelection,
   EditorState,
+  type EditorStateConfig,
   StateEffect,
+  type StateCommand,
   StateField,
+  Transaction,
 } from '@codemirror/state'
 import {
+  type Command,
   Decoration,
   type DecorationSet,
   EditorView,
+  type KeyBinding,
   keymap,
 } from '@codemirror/view'
 import {
@@ -33,11 +43,18 @@ import type {
   WebviewToHostMessage,
   WorkspaceMetadata,
 } from '../shared/messages'
-import { findMinimalTextChange } from '../shared/textChange'
+import { DocumentSync } from './documentSync'
+import { createStateWithHistory, matchingHistory, saveHistory } from './savedHistory'
 import type { PreviewPath } from './adapters/previewPath'
 import { LaTeXLanguage } from './visual-editor/languages/latex/latex-language'
 import {
+  figureEditChanges,
+  readFigureFields,
+  type FigureFields,
+} from './figureEdit'
+import {
   editFigureData,
+  type FigureData,
   figureModal,
 } from './visual-editor/extensions/figure-modal'
 import { toggleRanges } from './visual-editor/commands/ranges'
@@ -108,7 +125,9 @@ const pendingImages = new Map<string, (path: string) => void>()
 let view: EditorView | undefined
 const selectedTheme = new Compartment()
 const overleafKeybindings = new Compartment()
-let hostVersion = 0
+let documentSync: DocumentSync | undefined
+let documentUri = ''
+let historySaveTimer: number | undefined
 let applyingHostDocument = false
 let viewStateFrame: number | undefined
 let restoringViewState = false
@@ -119,6 +138,7 @@ let metadata: WorkspaceMetadata = {
   labels: [],
   citationKeys: [],
   includes: [],
+  bibliographies: [],
   graphics: [],
   packages: [],
   commands: [],
@@ -223,11 +243,21 @@ window.addEventListener('message', event => {
   const message = event.data as HostToWebviewMessage
   switch (message.type) {
     case 'initialize':
-      hostVersion = message.version
       metadata = message.metadata
       useOverleafKeybindings = message.configuration.useOverleafKeybindings
       syntaxColors = message.syntaxColors ?? {}
-      if (!view) {
+      documentUri = message.documentUri
+      if (!documentSync) {
+        documentSync = new DocumentSync(message.text, message.version, {
+          send: edit => vscode.postMessage(edit),
+          apply: applyHostChange,
+          onFailure: () =>
+            vscode.postMessage({
+              type: 'showError',
+              message:
+                'VS Code did not accept the latest visual editor changes, so they were undone.',
+            }),
+        })
         createEditor(
           message.text,
           message.selection,
@@ -235,18 +265,18 @@ window.addEventListener('message', event => {
           message.focusEditor
         )
       } else {
-        replaceDocumentFromHost(message.text)
+        documentSync.documentChanged({
+          type: 'documentChanged',
+          text: message.text,
+          version: message.version,
+        })
       }
       break
     case 'documentChanged':
-      // Local edits update CodeMirror immediately and increment hostVersion
-      // optimistically. Ignore acknowledgements for earlier queued edits so
-      // they cannot temporarily roll back newer input and move the cursor.
-      if (message.version < hostVersion) break
-      hostVersion = message.version
-      if (view?.state.doc.toString() !== message.text) {
-        replaceDocumentFromHost(message.text)
-      }
+      documentSync?.documentChanged(message)
+      break
+    case 'editRejected':
+      documentSync?.editRejected(message.editId)
       break
     case 'metadataChanged':
       metadata = message.metadata
@@ -278,6 +308,10 @@ window.addEventListener('message', event => {
       refreshVisualDecorations()
       break
     }
+    case 'resourcesChanged':
+      // Keep showing the current preview until the new one is available.
+      message.paths.forEach(requestResource)
+      break
     case 'imageInserted': {
       const resolve = pendingImages.get(message.requestId)
       if (!resolve) break
@@ -313,6 +347,12 @@ window.addEventListener('message', event => {
       break
   }
 })
+
+const documentUndoKeymap: KeyBinding[] = [
+  { key: 'Mod-z', run: withDocumentHistory(undo, 'undo') },
+  { key: 'Mod-y', run: withDocumentHistory(redo, 'redo') },
+  { key: 'Mod-Shift-z', run: withDocumentHistory(redo, 'redo') },
+]
 
 function runFoldingCommand(command: string, editor: EditorView): boolean {
   const directCommands: Record<string, (view: EditorView) => boolean> = {
@@ -360,7 +400,7 @@ function createEditor(
   const documentLength = text.length
   const anchor = Math.min(selection?.anchor ?? 0, documentLength)
   const head = Math.min(selection?.head ?? anchor, documentLength)
-  const state = EditorState.create({
+  const config: EditorStateConfig = {
     doc: text,
     selection: EditorSelection.single(anchor, head),
     extensions: [
@@ -374,6 +414,7 @@ function createEditor(
       reverseSyncHighlight,
       EditorView.contentAttributes.of({ 'aria-label': 'Visual Editor editing' }),
       keymap.of([
+        ...documentUndoKeymap,
         ...defaultKeymap,
         ...historyKeymap,
         ...searchKeymap,
@@ -408,8 +449,9 @@ function createEditor(
       showContentWhenParsed,
       EditorView.updateListener.of(update => {
         if (update.docChanged && !applyingHostDocument) {
-          sendMinimalEdit(update.startState.doc.toString(), update.state.doc.toString())
+          documentSync?.localChange(update.changes)
         }
+        if (update.docChanged) scheduleHistorySave()
         if (
           update.docChanged &&
           lastTableMutationRange &&
@@ -437,10 +479,13 @@ function createEditor(
         updateToolbarState()
       }),
     ],
-  })
+  }
 
   view = new EditorView({
-    state,
+    state: createStateWithHistory(
+      config,
+      matchingHistory(vscode.getState(), documentUri, text)
+    ),
     parent: document.querySelector('#editor') as HTMLElement,
   })
   observeColorTheme()
@@ -620,6 +665,7 @@ function preserveVisualScrollTop(scrollTop: number): void {
 }
 
 window.addEventListener('pagehide', () => {
+  saveUndoHistory()
   if (lastMeasuredViewState) vscode.postMessage(lastMeasuredViewState)
 })
 
@@ -662,34 +708,50 @@ function sendSelection(selection: { anchor: number; head: number }): void {
 }
 
 /**
- * Applies the smallest host document change without echoing it back.
+ * Stores undo history in the tab, because VS Code unloads hidden webviews.
  */
-function replaceDocumentFromHost(text: string): void {
-  if (!view) return
-  const currentText = view.state.doc.toString()
-  if (currentText === text) return
+function saveUndoHistory(): void {
+  window.clearTimeout(historySaveTimer)
+  historySaveTimer = undefined
+  if (view) vscode.setState(saveHistory(documentUri, view.state))
+}
 
-  const change = findMinimalTextChange(currentText, text)
-  applyingHostDocument = true
-  try {
-    view.dispatch({ changes: change })
-  } finally {
-    applyingHostDocument = false
+function scheduleHistorySave(): void {
+  window.clearTimeout(historySaveTimer)
+  historySaveTimer = window.setTimeout(saveUndoHistory, 300)
+}
+
+/**
+ * Falls back to VS Code's document history when this editor has none, such as
+ * after switching from the source editor.
+ */
+function withDocumentHistory(
+  command: StateCommand,
+  type: 'undo' | 'redo'
+): Command {
+  return editor => {
+    if (command(editor)) return true
+    if (undoDepth(editor.state) === 0 && redoDepth(editor.state) === 0) {
+      vscode.postMessage({ type })
+    }
+    return true
   }
 }
 
 /**
- * Sends one minimal replacement covering the changed source range.
+ * Applies a change made outside this editor without echoing it back.
  */
-function sendMinimalEdit(before: string, after: string): void {
-  const change = findMinimalTextChange(before, after)
-
-  vscode.postMessage({
-    type: 'edit',
-    version: hostVersion,
-    ...change,
-  })
-  hostVersion += 1
+function applyHostChange(changes: ChangeSet): void {
+  if (!view) return
+  applyingHostDocument = true
+  try {
+    view.dispatch({
+      changes,
+      annotations: Transaction.addToHistory.of(false),
+    })
+  } finally {
+    applyingHostDocument = false
+  }
 }
 
 /**
@@ -698,11 +760,15 @@ function sendMinimalEdit(before: string, after: string): void {
 function previewByPath(path: string): PreviewPath | null {
   if (resourceCache.has(path)) return resourceCache.get(path) ?? null
   if (![...pendingResources.values()].includes(path)) {
-    const requestId = requestIdFor('resource')
-    pendingResources.set(requestId, path)
-    vscode.postMessage({ type: 'resolveResource', requestId, path })
+    requestResource(path)
   }
   return null
+}
+
+function requestResource(path: string): void {
+  const requestId = requestIdFor('resource')
+  pendingResources.set(requestId, path)
+  vscode.postMessage({ type: 'resolveResource', requestId, path })
 }
 
 /**
@@ -1103,54 +1169,57 @@ function installImageDrop(): void {
 }
 
 /**
- * Edits the path and width of the figure selected by Overleaf's image widget.
+ * Edits the figure selected by Overleaf's image widget.
  */
 function editSelectedFigure(): void {
   if (!view) return
   const current = view.state.field(editFigureData, false)
   if (!current) return
-  const source = view.state.sliceDoc(current.from, current.to)
   openFigureDialog({
-    path: current.file.path,
-    width: current.width ?? 0.5,
-    placement: source.match(/\\begin\{figure\}(?:\[([^\]]+)\])?/)?.[1] ?? '',
-    caption: commandArgument(source, 'caption'),
-    label: commandArgument(source, 'label'),
-    existing: { from: current.from, to: current.to },
+    ...readFigureFields(sliceDocument, current),
+    existingSource: sliceDocument(current.from, current.to),
   })
+}
+
+function sliceDocument(from: number, to: number): string {
+  return view?.state.sliceDoc(from, to) ?? ''
 }
 
 type FigureDialogData = {
   path: string
   insertionPosition?: number
-  width?: number
+  width?: string
   placement?: string
-  caption?: string | null
-  label?: string | null
-  existing?: { from: number; to: number }
+  caption?: string
+  label?: string
+  /** Source of the figure being edited, or undefined when inserting one. */
+  existingSource?: string
 }
 
 /**
  * Opens the local replacement for Overleaf's server-backed figure modal.
  */
 function openFigureDialog(data: FigureDialogData): void {
+  const editing = data.existingSource !== undefined
   const backdrop = document.createElement('div')
   backdrop.className = 'latex-figure-dialog-backdrop'
   const dialog = document.createElement('form')
   dialog.className = 'latex-figure-dialog'
   dialog.setAttribute('role', 'dialog')
   dialog.setAttribute('aria-modal', 'true')
+  // Existing widths such as 0.33 do not match the stepper's increments.
+  dialog.noValidate = true
   dialog.innerHTML = `
-    <h2>${data.existing ? 'Edit figure' : 'Insert figure'}</h2>
+    <h2>${editing ? 'Edit figure' : 'Insert figure'}</h2>
     <label>Image path<input name="path" required></label>
     <label>Width as fraction of line<input name="width" type="number" min="0.05" max="1" step="0.05"></label>
     <label>Placement<input name="placement" placeholder="htbp"></label>
-    <label>Caption<input name="caption"></label>
+    <label>Caption<textarea name="caption" rows="2"></textarea></label>
     <label>Label<input name="label" placeholder="fig:example"></label>
     <div class="latex-figure-dialog-actions">
-      ${data.existing ? '<button type="button" data-action="delete">Delete</button>' : ''}
+      ${editing ? '<button type="button" data-action="delete">Delete</button>' : ''}
       <button type="button" data-action="cancel">Cancel</button>
-      <button type="submit">${data.existing ? 'Update' : 'Insert'}</button>
+      <button type="submit">${editing ? 'Update' : 'Insert'}</button>
     </div>
   `
   backdrop.append(dialog)
@@ -1159,13 +1228,28 @@ function openFigureDialog(data: FigureDialogData): void {
   const pathInput = dialog.elements.namedItem('path') as HTMLInputElement
   const widthInput = dialog.elements.namedItem('width') as HTMLInputElement
   const placementInput = dialog.elements.namedItem('placement') as HTMLInputElement
-  const captionInput = dialog.elements.namedItem('caption') as HTMLInputElement
+  const captionInput = dialog.elements.namedItem('caption') as HTMLTextAreaElement
   const labelInput = dialog.elements.namedItem('label') as HTMLInputElement
   pathInput.value = data.path
-  widthInput.value = String(data.width ?? 0.5)
+  widthInput.value = data.width ?? '0.5'
+  if (editing && !data.width) widthInput.placeholder = 'Keep current size'
   placementInput.value = data.placement ?? ''
   captionInput.value = data.caption ?? 'Enter Caption'
   labelInput.value = data.label ?? 'fig:placeholder'
+  const readFields = (): FigureFields => ({
+    path: pathInput.value.trim(),
+    width: widthInput.value,
+    placement: placementInput.value.trim(),
+    caption: captionInput.value.trim(),
+    label: labelInput.value.trim(),
+  })
+  const initialFields = readFields()
+  captionInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault()
+      dialog.requestSubmit()
+    }
+  })
   pathInput.focus()
 
   const close = () => {
@@ -1173,11 +1257,25 @@ function openFigureDialog(data: FigureDialogData): void {
     view?.focus()
   }
   dialog.querySelector('[data-action="cancel"]')?.addEventListener('click', close)
+  // The stored ranges follow document changes made while the dialog is open.
+  const currentFigure = (): FigureData | null => {
+    const figure = view?.state.field(editFigureData, false)
+    if (
+      figure &&
+      sliceDocument(figure.from, figure.to) === data.existingSource
+    ) {
+      return figure
+    }
+    vscode.postMessage({
+      type: 'showError',
+      message: 'The figure changed while it was being edited. Open it again.',
+    })
+    return null
+  }
   dialog.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
-    if (view && data.existing) {
-      view.dispatch({
-        changes: { from: data.existing.from, to: data.existing.to, insert: '' },
-      })
+    const figure = currentFigure()
+    if (figure) {
+      view?.dispatch({ changes: { from: figure.from, to: figure.to } })
     }
     close()
   })
@@ -1186,23 +1284,25 @@ function openFigureDialog(data: FigureDialogData): void {
   })
   dialog.addEventListener('submit', event => {
     event.preventDefault()
-    const latex = buildFigureLatex({
-      path: pathInput.value,
-      width: Number.parseFloat(widthInput.value) || 0.5,
-      placement: placementInput.value.trim(),
-      caption: captionInput.value.trim(),
-      label: labelInput.value.trim(),
-    })
-    if (view && data.existing) {
-      view.dispatch({
-        changes: {
-          from: data.existing.from,
-          to: data.existing.to,
-          insert: latex,
-        },
-      })
+    const fields = readFields()
+    if (!fields.path) {
+      pathInput.focus()
+      return
+    }
+    if (editing) {
+      const figure = currentFigure()
+      if (figure) {
+        view?.dispatch({
+          changes: figureEditChanges(
+            sliceDocument,
+            figure,
+            initialFields,
+            fields
+          ),
+        })
+      }
     } else {
-      insertBlock(latex, data.insertionPosition)
+      insertBlock(buildFigureLatex(fields), data.insertionPosition)
     }
     close()
   })
@@ -1212,7 +1312,7 @@ function openFigureDialog(data: FigureDialogData): void {
  * Creates a figure environment from dialog values.
  */
 function buildFigureLatex(
-  data: Required<Omit<FigureDialogData, 'existing' | 'insertionPosition'>>
+  data: FigureFields
 ): string {
   const svg = data.path.toLowerCase().endsWith('.svg')
   const command = svg ? 'includesvg' : 'includegraphics'
@@ -1220,14 +1320,7 @@ function buildFigureLatex(
   const placement = data.placement ? `[${data.placement}]` : ''
   const caption = data.caption ? `\n\t\\caption{${data.caption}}` : ''
   const label = data.label ? `\n\t\\label{${data.label}}` : ''
-  return `\\begin{figure}${placement}\n\t\\centering\n\t\\${command}[width=${data.width}\\linewidth]{${sourcePath}}${caption}${label}\n\\end{figure}`
-}
-
-/**
- * Reads a simple command argument from a figure source block.
- */
-function commandArgument(source: string, command: string): string | null {
-  return source.match(new RegExp(`\\\\${command}\\{([^}]*)\\}`))?.[1] ?? null
+  return `\\begin{figure}${placement}\n\t\\centering\n\t\\${command}[width=${Number.parseFloat(data.width) || 0.5}\\linewidth]{${sourcePath}}${caption}${label}\n\\end{figure}`
 }
 
 /**
@@ -1276,6 +1369,7 @@ const phrases: Record<string, string> = {
   learn_more: 'Learn more',
   hide_document_preamble: 'Hide document preamble',
   show_document_preamble: 'Show document preamble',
+  end_of_document: 'End of document',
   edit_figure: 'Edit figure',
   the_visual_editor_cant_preview_this_type_of_image_file:
     'The visual editor cannot preview this image.',

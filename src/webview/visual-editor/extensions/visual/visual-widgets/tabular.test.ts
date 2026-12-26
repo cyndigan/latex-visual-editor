@@ -373,7 +373,7 @@ describe('TabularWidget', () => {
   })
 
   it('deletes a column from the example document and keeps a valid table', () => {
-    const source = readFileSync('examples/test-document.tex', 'utf8')
+    const source = readFileSync('scripts/fixtures/test-document.tex', 'utf8')
     const state = EditorState.create({ doc: source })
     let tabularNode: SyntaxNode | undefined
     parser.parse(source).iterate({

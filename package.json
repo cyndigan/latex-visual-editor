@@ -178,19 +178,19 @@
         "command": "latexVisualEditor.consumeShortcut",
         "key": "ctrl+z",
         "mac": "cmd+z",
-        "when": "config.latexVisualEditor.useOverleafKeybindings && activeCustomEditorId == latexVisualEditor.editor"
+        "when": "activeCustomEditorId == latexVisualEditor.editor"
       },
       {
         "command": "latexVisualEditor.consumeShortcut",
         "key": "ctrl+y",
         "mac": "cmd+y",
-        "when": "config.latexVisualEditor.useOverleafKeybindings && activeCustomEditorId == latexVisualEditor.editor"
+        "when": "activeCustomEditorId == latexVisualEditor.editor"
       },
       {
         "command": "latexVisualEditor.consumeShortcut",
         "key": "ctrl+shift+z",
         "mac": "cmd+shift+z",
-        "when": "config.latexVisualEditor.useOverleafKeybindings && activeCustomEditorId == latexVisualEditor.editor"
+        "when": "activeCustomEditorId == latexVisualEditor.editor"
       },
       {
         "command": "latexVisualEditor.consumeShortcut",
@@ -402,11 +402,6 @@
           "default": 20971520,
           "minimum": 1048576,
           "description": "Maximum image size in bytes that the visual editor previews."
-        },
-        "latexVisualEditor.syntaxValidation": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable syntax-aware visual rendering."
         }
       }
     }

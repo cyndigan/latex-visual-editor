@@ -2,6 +2,8 @@ export type WorkspaceMetadata = {
   labels: string[]
   citationKeys: string[]
   includes: string[]
+  /** Bibliography files relative to the main LaTeX file. */
+  bibliographies: string[]
   graphics: string[]
   packages: string[]
   commands: string[]
@@ -11,7 +13,6 @@ export type WorkspaceMetadata = {
 export type EditorConfiguration = {
   assetsDirectory: string
   maxImagePreviewBytes: number
-  syntaxValidation: boolean
   useOverleafKeybindings: boolean
 }
 
@@ -32,7 +33,14 @@ export type HostToWebviewMessage =
         source: 'source' | 'visual'
       }
     }
-  | { type: 'documentChanged'; text: string; version: number }
+  | {
+      type: 'documentChanged'
+      text: string
+      version: number
+      /** The webview edit that caused this change, if any. */
+      editId?: number
+    }
+  | { type: 'editRejected'; editId: number }
   | { type: 'metadataChanged'; metadata: WorkspaceMetadata }
   | { type: 'overleafKeybindingsChanged'; enabled: boolean }
   | { type: 'syntaxColorsChanged'; syntaxColors: Record<string, string> }
@@ -77,6 +85,7 @@ export type HostToWebviewMessage =
       text?: string
       error?: string
     }
+  | { type: 'resourcesChanged'; paths: string[] }
   | {
       type: 'imageInserted'
       requestId: string
@@ -107,11 +116,15 @@ export type WebviewToHostMessage =
     }
   | {
       type: 'edit'
+      id: number
+      /** The preceding edit when it had not been confirmed yet. */
+      previousId?: number
       version: number
       from: number
       to: number
       insert: string
     }
+  | { type: 'undo' | 'redo' }
   | { type: 'resolveResource'; requestId: string; path: string }
   | {
       type: 'insertImage'

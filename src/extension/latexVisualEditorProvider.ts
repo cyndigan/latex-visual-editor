@@ -22,8 +22,9 @@ import {
   getStoredViewState,
   storeViewState,
 } from './editorViewState'
-import { buildWithLatexWorkshop } from './latexWorkshop'
+import { autoBuildWithLatexWorkshop } from './latexWorkshop'
 import { getThemeTokenColors } from './themeTokenColors'
+import { WebviewEditQueue, type EditableDocument } from './webviewEdits'
 import { WorkspaceMetadataIndex } from './workspaceMetadata'
 
 export const VISUAL_EDITOR_VIEW_TYPE = 'latexVisualEditor.editor'
@@ -92,14 +93,20 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
     this.panelDocuments.set(panel, document)
 
     const post = (message: HostToWebviewMessage) => panel.webview.postMessage(message)
-    let editQueue = Promise.resolve()
-    const initialize = () =>
-      post({
+    const edits = new WebviewEditQueue(
+      createEditableDocument(document),
+      message => void post(message)
+    )
+    const currentMetadata = async () =>
+      metadataIndex.relativeTo(await imageFiles.rootDirectory())
+    const initialize = async () => {
+      const metadata = await currentMetadata()
+      return post({
         type: 'initialize',
         text: normalizeForWebview(document.getText()),
         version: document.version,
         documentUri: document.uri.toString(),
-        metadata: metadataIndex.current,
+        metadata,
         configuration: this.configuration,
         syntaxColors: getThemeTokenColors(),
         focusEditor,
@@ -112,18 +119,18 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
           getStoredViewState(this.context, document.uri)
         ),
       })
+    }
 
     const documentListener = vscode.workspace.onDidChangeTextDocument(event => {
       if (event.document.uri.toString() !== document.uri.toString()) return
-      void post({
-        type: 'documentChanged',
-        text: normalizeForWebview(document.getText()),
-        version: document.version,
-      })
+      edits.documentChanged()
     })
 
-    const metadataListener = metadataIndex.onDidChange(metadata => {
-      void post({ type: 'metadataChanged', metadata })
+    const resourceWatcher = watchResources(workspaceFolder, imageFiles, paths =>
+      void post({ type: 'resourcesChanged', paths })
+    )
+    const metadataListener = metadataIndex.onDidChange(async () => {
+      await post({ type: 'metadataChanged', metadata: await currentMetadata() })
     })
     const configurationListener =
       vscode.workspace.onDidChangeConfiguration(event => {
@@ -156,10 +163,13 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
             setVisualEditorFocus(panel, message.focused)
             break
           case 'edit':
-            editQueue = editQueue.then(() =>
-              this.applyWebviewEdit(document, message, initialize)
-            )
-            await editQueue
+            if (await edits.enqueue(message)) this.scheduleAutoBuildSave(document)
+            break
+          case 'undo':
+          case 'redo':
+            if (panel.active) {
+              await vscode.commands.executeCommand(message.type)
+            }
             break
           case 'selectionChanged':
             storeEditorSelection(document.uri, {
@@ -233,6 +243,7 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
       this.panelDocuments.delete(panel)
       this.tableSelections.delete(panel)
       documentListener.dispose()
+      resourceWatcher.dispose()
       metadataListener.dispose()
       configurationListener.dispose()
       messageListener.dispose()
@@ -351,53 +362,11 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
         'maxImagePreviewBytes',
         20 * 1024 * 1024
       ),
-      syntaxValidation: configuration.get<boolean>('syntaxValidation', true),
       useOverleafKeybindings: configuration.get<boolean>(
         'useOverleafKeybindings',
         true
       ),
     }
-  }
-
-  /**
-   * Applies a versioned minimal CodeMirror change to the VS Code document.
-   */
-  private async applyWebviewEdit(
-    document: vscode.TextDocument,
-    message: Extract<WebviewToHostMessage, { type: 'edit' }>,
-    resynchronize: () => Thenable<boolean>
-  ): Promise<void> {
-    if (message.version !== document.version) {
-      await resynchronize()
-      return
-    }
-
-    const documentLength = document.getText().length
-    if (
-      message.from < 0 ||
-      message.to < message.from ||
-      message.to > documentLength
-    ) {
-      await resynchronize()
-      return
-    }
-
-    const edit = new vscode.WorkspaceEdit()
-    edit.replace(
-      document.uri,
-      new vscode.Range(
-        document.positionAt(webviewOffsetToHost(document.getText(), message.from)),
-        document.positionAt(webviewOffsetToHost(document.getText(), message.to))
-      ),
-      document.eol === vscode.EndOfLine.CRLF
-        ? message.insert.replaceAll('\n', '\r\n')
-        : message.insert
-    )
-    if (!(await vscode.workspace.applyEdit(edit))) {
-      await resynchronize()
-      return
-    }
-    this.scheduleAutoBuildSave(document)
   }
 
   /**
@@ -431,7 +400,7 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
             return
           }
           try {
-            await buildWithLatexWorkshop(document)
+            await autoBuildWithLatexWorkshop(document)
           } catch (error) {
             console.error('LaTeX Workshop visual auto-build failed.', error)
           }
@@ -484,7 +453,8 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
       type: 'resourceResolved',
       requestId: message.requestId,
       path: message.path,
-      url: webview.asWebviewUri(uri).toString(),
+      // Changes with the file, so that the webview does not reuse old contents.
+      url: `${webview.asWebviewUri(uri)}?v=${stat.mtime}-${stat.size}`,
       extension: path.extname(uri.fsPath).slice(1),
       text,
     } satisfies HostToWebviewMessage)
@@ -573,6 +543,72 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`
+  }
+}
+
+/**
+ * Reports previewed files that are created, changed or deleted.
+ */
+function watchResources(
+  workspaceFolder: vscode.WorkspaceFolder | undefined,
+  imageFiles: ImageFileService,
+  onChange: (paths: string[]) => void
+): vscode.Disposable {
+  // Without a workspace, avoid watching everything below the file's directory.
+  const watcher = vscode.workspace.createFileSystemWatcher(
+    new vscode.RelativePattern(
+      imageFiles.resourceRoot,
+      workspaceFolder ? '**/*' : '*'
+    )
+  )
+  const changed = new Set<string>()
+  let timer: NodeJS.Timeout | undefined
+  const schedule = (uri: vscode.Uri) => {
+    const paths = imageFiles.pathsAffectedBy(uri)
+    if (!paths.length) return
+    paths.forEach(graphicsPath => changed.add(graphicsPath))
+    if (timer) clearTimeout(timer)
+    // Programs often write a file in several steps.
+    timer = setTimeout(() => {
+      onChange([...changed])
+      changed.clear()
+    }, 200)
+  }
+  watcher.onDidCreate(schedule)
+  watcher.onDidChange(schedule)
+  watcher.onDidDelete(schedule)
+  return new vscode.Disposable(() => {
+    if (timer) clearTimeout(timer)
+    watcher.dispose()
+  })
+}
+
+/**
+ * Exposes a document with the line endings and offsets used by the webview.
+ */
+function createEditableDocument(
+  document: vscode.TextDocument
+): EditableDocument {
+  return {
+    get version() {
+      return document.version
+    },
+    getText: () => normalizeForWebview(document.getText()),
+    replace(from, to, insert) {
+      const text = document.getText()
+      const edit = new vscode.WorkspaceEdit()
+      edit.replace(
+        document.uri,
+        new vscode.Range(
+          document.positionAt(webviewOffsetToHost(text, from)),
+          document.positionAt(webviewOffsetToHost(text, to))
+        ),
+        document.eol === vscode.EndOfLine.CRLF
+          ? insert.replaceAll('\n', '\r\n')
+          : insert
+      )
+      return vscode.workspace.applyEdit(edit)
+    },
   }
 }
 

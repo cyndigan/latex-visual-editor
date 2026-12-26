@@ -3,6 +3,7 @@ import {
   getActiveVisualEditor,
   getActiveVisualEditorDocument,
 } from './extension/activeVisualEditor'
+import { TexEditorAssociation } from './extension/editorAssociation'
 import { replaceDocumentEditor } from './extension/editorTabs'
 import {
   captureTextEditorSelection,
@@ -18,6 +19,7 @@ import {
 } from './extension/editorViewState'
 import {
   buildWithLatexWorkshop,
+  findWorkshopExtension,
   installReverseSyncTeXHandler,
   syncTeXWithLatexWorkshop,
 } from './extension/latexWorkshop'
@@ -25,9 +27,6 @@ import {
   LatexVisualEditorProvider,
   VISUAL_EDITOR_VIEW_TYPE,
 } from './extension/latexVisualEditorProvider'
-
-const PREVIOUS_EDITOR_MODE_KEY = 'latexVisualEditor.previousEditorMode'
-type TexFileOpenMode = 'Previous editor' | 'Source editor' | 'Visual editor'
 
 /**
  * Activates commands and the custom text editor.
@@ -37,9 +36,13 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     LatexVisualEditorProvider.register(context, visualEditorProvider)
   )
+  const texEditorAssociation = new TexEditorAssociation(
+    context,
+    VISUAL_EDITOR_VIEW_TYPE
+  )
   const syncTexAssociationForDocument = (document: vscode.TextDocument) => {
     if (document.uri.path.toLowerCase().endsWith('.tex')) {
-      void syncTexEditorAssociation(context)
+      void texEditorAssociation.update({ requestedByUser: false })
     }
   }
   context.subscriptions.push(
@@ -48,25 +51,7 @@ export function activate(context: vscode.ExtensionContext): void {
   for (const document of vscode.workspace.textDocuments) {
     syncTexAssociationForDocument(document)
   }
-  void installReverseSyncTeXHandler(async (record, data) => {
-    const uri = vscode.Uri.file(record.input)
-    const visualPanel = visualEditorProvider.getPanel(uri)
-    if (!visualPanel) return false
-
-    const document = await vscode.workspace.openTextDocument(uri)
-    const [line, character] = locateReverseSyncPosition(
-      document,
-      record.line - 1,
-      record.column,
-      data.textBeforeSelection,
-      data.textAfterSelection
-    )
-    const position = new vscode.Position(line, character)
-    return visualEditorProvider.revealSelection(uri, {
-      anchor: document.offsetAt(position),
-      head: document.offsetAt(position),
-    })
-  }).then(disposable => context.subscriptions.push(disposable))
+  void installReverseSyncTeX(context, visualEditorProvider)
 
   const refreshWebviews = () => {
     const count = visualEditorProvider.refreshWebviews()
@@ -87,7 +72,7 @@ export function activate(context: vscode.ExtensionContext): void {
         captureTextEditorViewState(sourceEditor)
       )
     }
-    await recordEditorMode(context, 'visual')
+    await texEditorAssociation.recordMode('visual')
     visualEditorProvider.markSourceEditorSwitch(target)
     await replaceDocumentEditor(target, VISUAL_EDITOR_VIEW_TYPE)
   }
@@ -98,7 +83,7 @@ export function activate(context: vscode.ExtensionContext): void {
     await visualEditorProvider.syncActiveEditorState(target)
     const selection = getStoredEditorSelection(target)
     const viewState = getStoredViewState(context, target)
-    await recordEditorMode(context, 'source')
+    await texEditorAssociation.recordMode('source')
     await replaceDocumentEditor(target, 'default')
     const sourceEditor = vscode.window.activeTextEditor
     if (
@@ -239,9 +224,44 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!event.affectsConfiguration('latexVisualEditor.openTexFilesIn')) {
         return
       }
-      void syncTexEditorAssociation(context)
+      void texEditorAssociation.update({ requestedByUser: true })
     })
   )
+}
+
+/**
+ * Opens reverse SyncTeX targets in the visual editor. LaTeX Workshop is
+ * optional, so its absence or an unsupported version must not cause errors.
+ */
+async function installReverseSyncTeX(
+  context: vscode.ExtensionContext,
+  visualEditorProvider: LatexVisualEditorProvider
+): Promise<void> {
+  if (!findWorkshopExtension()) return
+  try {
+    const handler = await installReverseSyncTeXHandler(async (record, data) => {
+      const uri = vscode.Uri.file(record.input)
+      const visualPanel = visualEditorProvider.getPanel(uri)
+      if (!visualPanel) return false
+
+      const document = await vscode.workspace.openTextDocument(uri)
+      const [line, character] = locateReverseSyncPosition(
+        document,
+        record.line - 1,
+        record.column,
+        data.textBeforeSelection,
+        data.textAfterSelection
+      )
+      const position = new vscode.Position(line, character)
+      return visualEditorProvider.revealSelection(uri, {
+        anchor: document.offsetAt(position),
+        head: document.offsetAt(position),
+      })
+    })
+    context.subscriptions.push(handler)
+  } catch (error) {
+    console.warn('Reverse SyncTeX is unavailable in the visual editor', error)
+  }
 }
 
 function locateReverseSyncPosition(
@@ -269,61 +289,6 @@ function locateReverseSyncPosition(
     }
   }
   return [line, 0]
-}
-
-/**
- * Records the current editor mode and applies the configured editor preference
- * to the workspace association before future LaTeX files are opened.
- */
-async function recordEditorMode(
-  context: vscode.ExtensionContext,
-  mode: 'source' | 'visual'
-): Promise<void> {
-  await context.workspaceState.update(PREVIOUS_EDITOR_MODE_KEY, mode)
-  await syncTexEditorAssociation(context)
-}
-
-/** Updates the workspace-level association without changing unrelated editors. */
-async function syncTexEditorAssociation(
-  context: vscode.ExtensionContext
-): Promise<void> {
-  if (!vscode.workspace.workspaceFolders?.length) return
-
-  const preference = vscode.workspace
-    .getConfiguration('latexVisualEditor')
-    .get<TexFileOpenMode>('openTexFilesIn', 'Previous editor')
-  const previousMode = context.workspaceState.get<'source' | 'visual'>(
-    PREVIOUS_EDITOR_MODE_KEY,
-    'visual'
-  )
-  const mode =
-    preference === 'Previous editor'
-      ? previousMode
-      : preference === 'Source editor'
-        ? 'source'
-        : 'visual'
-  const configuration = vscode.workspace.getConfiguration('workbench')
-  const inspected = configuration.inspect<Record<string, string>>(
-    'editorAssociations'
-  )
-  const associations = { ...(inspected?.workspaceValue ?? {}) }
-  const editorId = mode === 'visual' ? VISUAL_EDITOR_VIEW_TYPE : 'default'
-  if (associations['*.tex'] === editorId) return
-
-  associations['*.tex'] = editorId
-
-  try {
-    await configuration.update(
-      'editorAssociations',
-      associations,
-      vscode.ConfigurationTarget.Workspace
-    )
-  } catch (error) {
-    console.error('Failed to update LaTeX editor association', error)
-    void vscode.window.showWarningMessage(
-      'LaTeX Visual Editor could not save the editor mode to this workspace.'
-    )
-  }
 }
 
 /**
