@@ -109,7 +109,7 @@ export class ImageFileService {
    * Finds the compilation root directory. An explicit TeX root directive takes
    * precedence; otherwise, the nearest ancestor containing main.tex is used.
    */
-  private async rootDirectory(): Promise<vscode.Uri> {
+  async rootDirectory(): Promise<vscode.Uri> {
     let directory = path.dirname(this.document.uri.fsPath)
     const directive = (this.document.getText?.() ?? '')
       .match(/^\s*%\s*!\s*TEX\s+root\s*=\s*(.+?)\s*$/im)?.[1]

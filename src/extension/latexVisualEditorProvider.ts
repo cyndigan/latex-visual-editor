@@ -97,13 +97,16 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
       createEditableDocument(document),
       message => void post(message)
     )
-    const initialize = () =>
-      post({
+    const currentMetadata = async () =>
+      metadataIndex.relativeTo(await imageFiles.rootDirectory())
+    const initialize = async () => {
+      const metadata = await currentMetadata()
+      return post({
         type: 'initialize',
         text: normalizeForWebview(document.getText()),
         version: document.version,
         documentUri: document.uri.toString(),
-        metadata: metadataIndex.current,
+        metadata,
         configuration: this.configuration,
         syntaxColors: getThemeTokenColors(),
         focusEditor,
@@ -116,14 +119,15 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
           getStoredViewState(this.context, document.uri)
         ),
       })
+    }
 
     const documentListener = vscode.workspace.onDidChangeTextDocument(event => {
       if (event.document.uri.toString() !== document.uri.toString()) return
       edits.documentChanged()
     })
 
-    const metadataListener = metadataIndex.onDidChange(metadata => {
-      void post({ type: 'metadataChanged', metadata })
+    const metadataListener = metadataIndex.onDidChange(async () => {
+      await post({ type: 'metadataChanged', metadata: await currentMetadata() })
     })
     const configurationListener =
       vscode.workspace.onDidChangeConfiguration(event => {

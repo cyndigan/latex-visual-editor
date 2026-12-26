@@ -44,6 +44,7 @@ Text with \textbf{bold} and \(x^2\).
             labels: ['sec:intro'],
             citationKeys: ['smith2026'],
             includes: [],
+            bibliographies: [],
             graphics: [],
             packages: [],
             commands: [],

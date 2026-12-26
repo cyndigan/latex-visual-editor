@@ -138,6 +138,7 @@ let metadata: WorkspaceMetadata = {
   labels: [],
   citationKeys: [],
   includes: [],
+  bibliographies: [],
   graphics: [],
   packages: [],
   commands: [],

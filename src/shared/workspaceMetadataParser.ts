@@ -48,6 +48,7 @@ export function extractWorkspaceMetadata(
     labels: sorted(labels),
     citationKeys: sorted(citationKeys),
     includes: sorted(includes),
+    bibliographies: [],
     graphics: sorted(graphics),
     packages: sorted(packages),
     commands: sorted(commands),

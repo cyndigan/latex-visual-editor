@@ -1,3 +1,4 @@
+import * as path from 'node:path'
 import * as vscode from 'vscode'
 import type { WorkspaceMetadata } from '../shared/messages'
 import { extractWorkspaceMetadata } from '../shared/workspaceMetadataParser'
@@ -6,6 +7,7 @@ const EMPTY_METADATA: WorkspaceMetadata = {
   labels: [],
   citationKeys: [],
   includes: [],
+  bibliographies: [],
   graphics: [],
   packages: [],
   commands: [],
@@ -21,6 +23,7 @@ export class WorkspaceMetadataIndex implements vscode.Disposable {
   private readonly emitter = new vscode.EventEmitter<WorkspaceMetadata>()
   private readonly watchers: vscode.FileSystemWatcher[] = []
   private metadata: WorkspaceMetadata = EMPTY_METADATA
+  private bibliographyUris: vscode.Uri[] = []
   private refreshTimer: NodeJS.Timeout | undefined
 
   readonly onDidChange = this.emitter.event
@@ -40,10 +43,16 @@ export class WorkspaceMetadataIndex implements vscode.Disposable {
   }
 
   /**
-   * Returns the most recently built workspace metadata.
+   * Returns metadata with bibliography paths relative to a directory.
    */
-  get current(): WorkspaceMetadata {
-    return this.metadata
+  relativeTo(directory: vscode.Uri): WorkspaceMetadata {
+    return {
+      ...this.metadata,
+      bibliographies: this.bibliographyUris
+        .map(uri => path.relative(directory.fsPath, uri.fsPath))
+        .map(file => file.split(path.sep).join('/'))
+        .sort((a, b) => a.localeCompare(b)),
+    }
   }
 
   /**
@@ -72,6 +81,7 @@ export class WorkspaceMetadataIndex implements vscode.Disposable {
       0,
       Math.max(0, MAX_INDEXED_FILES - selectedTexFiles.length)
     )
+    this.bibliographyUris = selectedBibFiles
     const texContents = await readWorkspaceFiles(selectedTexFiles)
     const bibContents = await readWorkspaceFiles(selectedBibFiles)
 

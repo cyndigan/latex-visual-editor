@@ -2,6 +2,8 @@ export type WorkspaceMetadata = {
   labels: string[]
   citationKeys: string[]
   includes: string[]
+  /** Bibliography files relative to the main LaTeX file. */
+  bibliographies: string[]
   graphics: string[]
   packages: string[]
   commands: string[]

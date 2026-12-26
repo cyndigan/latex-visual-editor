@@ -120,7 +120,7 @@ function argumentCompletions(
     context.pos
   )
   const match = before.match(
-    /\\(?<command>cite|ref|usepackage|input|include|subfile|includegraphics|includesvg|documentclass|bibliography|bibliographystyle)\{(?<value>[^}]*)$/
+    /\\(?<command>cite|ref|usepackage|input|include|subfile|includegraphics|includesvg|documentclass|bibliography|addbibresource|bibliographystyle)\{(?<value>[^}]*)$/
   )
   if (!match?.groups) return null
 
@@ -166,7 +166,12 @@ function argumentCompletions(
       type = 'bib'
       break
     case 'bibliography':
-      values = metadata.includes.filter(value => value.endsWith('.bib'))
+      // BibTeX adds the extension itself; biblatex requires it.
+      values = metadata.bibliographies.map(file => file.replace(/\.bib$/i, ''))
+      type = 'bib'
+      break
+    case 'addbibresource':
+      values = metadata.bibliographies
       type = 'bib'
       break
   }
