@@ -99,6 +99,9 @@ Text with \textbf{bold} and \(x^2\).
     expect(document.querySelector('.cm-editor.ol-cm-parsed')).not.toBeNull()
     expect(document.querySelector('.cm-content')?.textContent).toContain('Hello')
     expect(document.querySelector('.ol-cm-heading')).not.toBeNull()
+    expect(document.querySelector('.cm-content')?.textContent).toContain(
+      'End of document'
+    )
     expect([...document.styleSheets].some(sheet =>
       [...sheet.cssRules].some(rule =>
         rule.cssText.includes('.tok-variableName') &&

@@ -1369,6 +1369,7 @@ const phrases: Record<string, string> = {
   learn_more: 'Learn more',
   hide_document_preamble: 'Hide document preamble',
   show_document_preamble: 'Show document preamble',
+  end_of_document: 'End of document',
   edit_figure: 'Edit figure',
   the_visual_editor_cant_preview_this_type_of_image_file:
     'The visual editor cannot preview this image.',
