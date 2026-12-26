@@ -53,7 +53,6 @@ Text with \textbf{bold} and \(x^2\).
           configuration: {
             assetsDirectory: 'assets',
             maxImagePreviewBytes: 1024,
-            syntaxValidation: true,
             useOverleafKeybindings: true,
           },
           syntaxColors: {

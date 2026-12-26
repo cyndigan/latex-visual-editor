@@ -13,7 +13,6 @@ export type WorkspaceMetadata = {
 export type EditorConfiguration = {
   assetsDirectory: string
   maxImagePreviewBytes: number
-  syntaxValidation: boolean
   useOverleafKeybindings: boolean
 }
 

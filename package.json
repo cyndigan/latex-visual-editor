@@ -402,11 +402,6 @@
           "default": 20971520,
           "minimum": 1048576,
           "description": "Maximum image size in bytes that the visual editor previews."
-        },
-        "latexVisualEditor.syntaxValidation": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable syntax-aware visual rendering."
         }
       }
     }

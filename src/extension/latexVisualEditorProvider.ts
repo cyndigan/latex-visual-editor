@@ -362,7 +362,6 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
         'maxImagePreviewBytes',
         20 * 1024 * 1024
       ),
-      syntaxValidation: configuration.get<boolean>('syntaxValidation', true),
       useOverleafKeybindings: configuration.get<boolean>(
         'useOverleafKeybindings',
         true
