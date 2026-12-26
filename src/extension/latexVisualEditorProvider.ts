@@ -22,7 +22,7 @@ import {
   getStoredViewState,
   storeViewState,
 } from './editorViewState'
-import { buildWithLatexWorkshop } from './latexWorkshop'
+import { autoBuildWithLatexWorkshop } from './latexWorkshop'
 import { getThemeTokenColors } from './themeTokenColors'
 import { WebviewEditQueue, type EditableDocument } from './webviewEdits'
 import { WorkspaceMetadataIndex } from './workspaceMetadata'
@@ -393,7 +393,7 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
             return
           }
           try {
-            await buildWithLatexWorkshop(document)
+            await autoBuildWithLatexWorkshop(document)
           } catch (error) {
             console.error('LaTeX Workshop visual auto-build failed.', error)
           }

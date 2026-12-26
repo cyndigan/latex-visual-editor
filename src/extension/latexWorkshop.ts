@@ -3,6 +3,8 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { promisify } from 'node:util'
 import * as vscode from 'vscode'
+import { findIncludingRoot, isRootDocument, isSamePath } from './latexRoot'
+import { createPlaceholderExpander } from './workshopPlaceholders'
 
 const execFileAsync = promisify(execFile)
 const output = vscode.window.createOutputChannel('LaTeX Visual Editor Build')
@@ -17,6 +19,7 @@ type WorkshopTool = {
   command: string
   args?: string[]
   env?: Record<string, string>
+  cwd?: string
 }
 
 type SyncTeXRecord = {
@@ -53,6 +56,9 @@ type WorkshopRuntime = {
     file: {
       path?: string
     }
+  }
+  cache?: {
+    getIncludedTeX?: (file?: string) => Set<string>
   }
   file: {
     toUri?: (file: string) => vscode.Uri
@@ -108,8 +114,8 @@ export async function buildWithLatexWorkshop(
   if (!findWorkshopExtension()) {
     throw new Error('LaTeX Workshop is not installed.')
   }
-  const rootFile = await findRootFile(document)
   const runtime = await findWorkshopRuntime()
+  const rootFile = await findRootFile(document, runtime)
   const configuration = vscode.workspace.getConfiguration(
     'latex-workshop',
     document.uri
@@ -154,6 +160,20 @@ export async function buildWithLatexWorkshop(
 }
 
 /**
+ * Builds after a visual edit was saved, unless LaTeX Workshop does so itself.
+ */
+export async function autoBuildWithLatexWorkshop(
+  document: vscode.TextDocument
+): Promise<void> {
+  const runtime = await findWorkshopRuntime()
+  // LaTeX Workshop builds when a file of its current project changes. It only
+  // learns about a project from a source editor, so other files need a build.
+  // Without access to its state, assume that it handles the change.
+  if (!runtime || isInWorkshopProject(document, runtime)) return
+  await buildWithLatexWorkshop(document)
+}
+
+/**
  * Runs forward SyncTeX from the visual cursor and opens the resulting PDF in
  * LaTeX Workshop's PDF custom editor, without opening a source editor.
  */
@@ -162,7 +182,7 @@ export async function syncTeXWithLatexWorkshop(
   position: vscode.Position
 ): Promise<void> {
   const runtime = await getWorkshopRuntime()
-  const rootFile = runtime.root.file.path ?? (await findRootFile(document))
+  const rootFile = await findRootFile(document, runtime)
   const configuration = vscode.workspace.getConfiguration(
     'latex-workshop',
     document.uri
@@ -323,26 +343,20 @@ async function runTool(
   rootFile: string,
   resource: vscode.Uri
 ): Promise<void> {
-  const configuration = vscode.workspace.getConfiguration(
-    'latex-workshop',
-    resource
-  )
-  const values = placeholderValues(rootFile, configuration)
-  const command = replacePlaceholders(tool.command, values)
-  const args = (tool.args ?? []).map(argument =>
-    replacePlaceholders(argument, values)
-  )
+  const expand = placeholderExpander(rootFile, resource)
+  const command = expand(tool.command)
+  const args = (tool.args ?? []).map(expand)
   const environment = Object.fromEntries(
-    Object.entries(tool.env ?? {}).map(([key, value]) => [
-      key,
-      replacePlaceholders(value, values),
-    ])
+    Object.entries(tool.env ?? {}).map(([key, value]) => [key, expand(value)])
   )
+  const workingDirectory = getWorkingDirectory(rootFile, resource)
 
   output.appendLine(`[Build] ${command} ${args.join(' ')}`)
   try {
     const result = await execFileAsync(command, args, {
-      cwd: path.dirname(rootFile),
+      cwd: tool.cwd
+        ? path.resolve(workingDirectory, expand(tool.cwd))
+        : workingDirectory,
       env: { ...process.env, ...environment },
       maxBuffer: 16 * 1024 * 1024,
     })
@@ -356,29 +370,80 @@ async function runTool(
   }
 }
 
-async function findRootFile(document: vscode.TextDocument): Promise<string> {
-  const match = document
-    .getText()
-    .match(/^\s*%\s*!\s*TEX\s+root\s*=\s*(.+?)\s*$/im)
-  if (!match) return document.fileName
-
-  const candidate = path.resolve(path.dirname(document.fileName), match[1])
-  try {
-    await vscode.workspace.fs.stat(vscode.Uri.file(candidate))
-    return candidate
-  } catch {
-    throw new Error(`LaTeX root file does not exist: ${candidate}`)
+/**
+ * Finds the main file to compile for a document, which may be a chapter.
+ */
+async function findRootFile(
+  document: vscode.TextDocument,
+  runtime: WorkshopRuntime | undefined
+): Promise<string> {
+  const text = document.getText()
+  const directive = /^\s*%\s*!\s*TEX\s+root\s*=\s*(.+?)\s*$/im.exec(text)?.[1]
+  if (directive) {
+    const candidate = path.resolve(path.dirname(document.fileName), directive)
+    try {
+      await vscode.workspace.fs.stat(vscode.Uri.file(candidate))
+      return candidate
+    } catch {
+      throw new Error(`LaTeX root file does not exist: ${candidate}`)
+    }
   }
+
+  const workshopRoot = runtime?.root.file.path
+  if (workshopRoot && isInWorkshopProject(document, runtime)) return workshopRoot
+  if (isRootDocument(text)) return document.fileName
+
+  const root = findIncludingRoot(await readLatexFiles(document), document.fileName)
+  if (root) return root
+  throw new Error(
+    `Could not find the main LaTeX file that includes ${path.basename(document.fileName)}. ` +
+      'Add a line such as "% !TEX root = main.tex" at the top of this file.'
+  )
+}
+
+function isInWorkshopProject(
+  document: vscode.TextDocument,
+  runtime: WorkshopRuntime
+): boolean {
+  const root = runtime.root.file.path
+  if (!root) return false
+  const files = runtime.cache?.getIncludedTeX?.(root) ?? []
+  return [root, ...files].some(file => isSamePath(file, document.fileName))
+}
+
+/** Reads the LaTeX files that might include a document. */
+async function readLatexFiles(
+  document: vscode.TextDocument
+): Promise<Map<string, string>> {
+  const folder =
+    vscode.workspace.getWorkspaceFolder(document.uri)?.uri ??
+    vscode.Uri.file(path.dirname(document.fileName))
+  const uris = await vscode.workspace.findFiles(
+    new vscode.RelativePattern(folder, '**/*.tex'),
+    '**/{node_modules,.git,dist}/**',
+    2_000
+  )
+  const files = new Map<string, string>()
+  await Promise.all(
+    uris.map(async uri => {
+      try {
+        const bytes = await vscode.workspace.fs.readFile(uri)
+        files.set(uri.fsPath, new TextDecoder().decode(bytes))
+      } catch {
+        // Files can disappear while they are being read.
+      }
+    })
+  )
+  return files
 }
 
 function getPdfPath(
   rootFile: string,
   configuration: vscode.WorkspaceConfiguration
 ): string {
-  const values = placeholderValues(rootFile, configuration)
-  const outputDirectory = replacePlaceholders(
-    configuration.get<string>('latex.outDir', '%DIR%'),
-    values
+  const expand = placeholderExpander(rootFile, vscode.Uri.file(rootFile))
+  const outputDirectory = expand(
+    configuration.get<string>('latex.outDir', '%DIR%')
   )
   return path.join(
     path.resolve(path.dirname(rootFile), outputDirectory),
@@ -386,42 +451,38 @@ function getPdfPath(
   )
 }
 
-function placeholderValues(
-  rootFile: string,
-  configuration: vscode.WorkspaceConfiguration
-): Record<string, string> {
-  const directory = path.dirname(rootFile)
-  const parsed = path.parse(rootFile)
-  const workspace =
-    vscode.workspace.getWorkspaceFolder(vscode.Uri.file(rootFile))?.uri.fsPath ??
-    directory
-  const baseValues: Record<string, string> = {
-    '%DOC%': rootFile,
-    '%DOCFILE%': parsed.base,
-    '%DOCFILE_EXT%': parsed.base,
-    '%DOCFILE_NAME%': parsed.name,
-    '%DOC_EXT%': parsed.ext,
-    '%DIR%': directory,
-    '%WORKSPACE_FOLDER%': workspace,
-    '%RELATIVE_DOC%': path.relative(workspace, rootFile),
-    '%TMPDIR%': os.tmpdir(),
-  }
-  baseValues['%OUTDIR%'] = replacePlaceholders(
-    configuration.get<string>('latex.outDir', '%DIR%'),
-    baseValues
+function getWorkingDirectory(rootFile: string, resource: vscode.Uri): string {
+  const buildFolder = vscode.workspace
+    .getConfiguration('latex-workshop', resource)
+    .get<string>('latex.build.fromFolder', '')
+  if (!buildFolder) return path.dirname(rootFile)
+  const workspace = vscode.workspace.getWorkspaceFolder(
+    vscode.Uri.file(rootFile)
   )
-  return baseValues
+  return path.resolve(
+    workspace?.uri.fsPath ?? path.dirname(rootFile),
+    buildFolder
+  )
 }
 
-function replacePlaceholders(
-  value: string,
-  replacements: Record<string, string>
-): string {
-  return Object.entries(replacements).reduce(
-    (result, [placeholder, replacement]) =>
-      result.replaceAll(placeholder, replacement),
-    value
+function placeholderExpander(
+  rootFile: string,
+  resource: vscode.Uri
+): (value: string) => string {
+  const configuration = vscode.workspace.getConfiguration(
+    'latex-workshop',
+    resource
   )
+  return createPlaceholderExpander({
+    rootFile,
+    workspaceDirectory:
+      vscode.workspace.getWorkspaceFolder(vscode.Uri.file(rootFile))?.uri
+        .fsPath ?? path.dirname(rootFile),
+    workingDirectory: getWorkingDirectory(rootFile, resource),
+    temporaryDirectory: os.tmpdir(),
+    outputDirectory: configuration.get<string>('latex.outDir', '%DIR%'),
+    auxiliaryDirectory: configuration.get<string>('latex.auxDir', '%OUTDIR%'),
+  })
 }
 
 function readSyncTeXNumber(value: string, key: string): number {
