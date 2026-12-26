@@ -436,11 +436,17 @@ body {
   gap: 5px;
 }
 
-.latex-figure-dialog input {
+.latex-figure-dialog input,
+.latex-figure-dialog textarea {
   padding: 7px;
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
   border: 1px solid var(--vscode-input-border);
+}
+
+.latex-figure-dialog textarea {
+  font: inherit;
+  resize: vertical;
 }
 
 .latex-figure-dialog-actions {
