@@ -122,6 +122,7 @@ export type WebviewToHostMessage =
       to: number
       insert: string
     }
+  | { type: 'undo' | 'redo' }
   | { type: 'resolveResource'; requestId: string; path: string }
   | {
       type: 'insertImage'

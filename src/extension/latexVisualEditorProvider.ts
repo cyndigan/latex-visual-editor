@@ -158,6 +158,12 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
           case 'edit':
             if (await edits.enqueue(message)) this.scheduleAutoBuildSave(document)
             break
+          case 'undo':
+          case 'redo':
+            if (panel.active) {
+              await vscode.commands.executeCommand(message.type)
+            }
+            break
           case 'selectionChanged':
             storeEditorSelection(document.uri, {
               anchor: webviewOffsetToHost(document.getText(), message.anchor),

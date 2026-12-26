@@ -178,19 +178,19 @@
         "command": "latexVisualEditor.consumeShortcut",
         "key": "ctrl+z",
         "mac": "cmd+z",
-        "when": "config.latexVisualEditor.useOverleafKeybindings && activeCustomEditorId == latexVisualEditor.editor"
+        "when": "activeCustomEditorId == latexVisualEditor.editor"
       },
       {
         "command": "latexVisualEditor.consumeShortcut",
         "key": "ctrl+y",
         "mac": "cmd+y",
-        "when": "config.latexVisualEditor.useOverleafKeybindings && activeCustomEditorId == latexVisualEditor.editor"
+        "when": "activeCustomEditorId == latexVisualEditor.editor"
       },
       {
         "command": "latexVisualEditor.consumeShortcut",
         "key": "ctrl+shift+z",
         "mac": "cmd+shift+z",
-        "when": "config.latexVisualEditor.useOverleafKeybindings && activeCustomEditorId == latexVisualEditor.editor"
+        "when": "activeCustomEditorId == latexVisualEditor.editor"
       },
       {
         "command": "latexVisualEditor.consumeShortcut",

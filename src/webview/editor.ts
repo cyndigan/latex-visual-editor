@@ -6,6 +6,10 @@ import {
   history,
   historyKeymap,
   indentWithTab,
+  redo,
+  redoDepth,
+  undo,
+  undoDepth,
 } from '@codemirror/commands'
 import { search, searchKeymap } from '@codemirror/search'
 import {
@@ -13,14 +17,18 @@ import {
   Compartment,
   EditorSelection,
   EditorState,
+  type EditorStateConfig,
   StateEffect,
+  type StateCommand,
   StateField,
   Transaction,
 } from '@codemirror/state'
 import {
+  type Command,
   Decoration,
   type DecorationSet,
   EditorView,
+  type KeyBinding,
   keymap,
 } from '@codemirror/view'
 import {
@@ -36,6 +44,7 @@ import type {
   WorkspaceMetadata,
 } from '../shared/messages'
 import { DocumentSync } from './documentSync'
+import { createStateWithHistory, matchingHistory, saveHistory } from './savedHistory'
 import type { PreviewPath } from './adapters/previewPath'
 import { LaTeXLanguage } from './visual-editor/languages/latex/latex-language'
 import {
@@ -117,6 +126,8 @@ let view: EditorView | undefined
 const selectedTheme = new Compartment()
 const overleafKeybindings = new Compartment()
 let documentSync: DocumentSync | undefined
+let documentUri = ''
+let historySaveTimer: number | undefined
 let applyingHostDocument = false
 let viewStateFrame: number | undefined
 let restoringViewState = false
@@ -234,6 +245,7 @@ window.addEventListener('message', event => {
       metadata = message.metadata
       useOverleafKeybindings = message.configuration.useOverleafKeybindings
       syntaxColors = message.syntaxColors ?? {}
+      documentUri = message.documentUri
       if (!documentSync) {
         documentSync = new DocumentSync(message.text, message.version, {
           send: edit => vscode.postMessage(edit),
@@ -331,6 +343,12 @@ window.addEventListener('message', event => {
   }
 })
 
+const documentUndoKeymap: KeyBinding[] = [
+  { key: 'Mod-z', run: withDocumentHistory(undo, 'undo') },
+  { key: 'Mod-y', run: withDocumentHistory(redo, 'redo') },
+  { key: 'Mod-Shift-z', run: withDocumentHistory(redo, 'redo') },
+]
+
 function runFoldingCommand(command: string, editor: EditorView): boolean {
   const directCommands: Record<string, (view: EditorView) => boolean> = {
     fold: foldCode,
@@ -377,7 +395,7 @@ function createEditor(
   const documentLength = text.length
   const anchor = Math.min(selection?.anchor ?? 0, documentLength)
   const head = Math.min(selection?.head ?? anchor, documentLength)
-  const state = EditorState.create({
+  const config: EditorStateConfig = {
     doc: text,
     selection: EditorSelection.single(anchor, head),
     extensions: [
@@ -391,6 +409,7 @@ function createEditor(
       reverseSyncHighlight,
       EditorView.contentAttributes.of({ 'aria-label': 'Visual Editor editing' }),
       keymap.of([
+        ...documentUndoKeymap,
         ...defaultKeymap,
         ...historyKeymap,
         ...searchKeymap,
@@ -427,6 +446,7 @@ function createEditor(
         if (update.docChanged && !applyingHostDocument) {
           documentSync?.localChange(update.changes)
         }
+        if (update.docChanged) scheduleHistorySave()
         if (
           update.docChanged &&
           lastTableMutationRange &&
@@ -454,10 +474,13 @@ function createEditor(
         updateToolbarState()
       }),
     ],
-  })
+  }
 
   view = new EditorView({
-    state,
+    state: createStateWithHistory(
+      config,
+      matchingHistory(vscode.getState(), documentUri, text)
+    ),
     parent: document.querySelector('#editor') as HTMLElement,
   })
   observeColorTheme()
@@ -637,6 +660,7 @@ function preserveVisualScrollTop(scrollTop: number): void {
 }
 
 window.addEventListener('pagehide', () => {
+  saveUndoHistory()
   if (lastMeasuredViewState) vscode.postMessage(lastMeasuredViewState)
 })
 
@@ -676,6 +700,37 @@ function sendSelection(selection: { anchor: number; head: number }): void {
     anchor: selection.anchor,
     head: selection.head,
   })
+}
+
+/**
+ * Stores undo history in the tab, because VS Code unloads hidden webviews.
+ */
+function saveUndoHistory(): void {
+  window.clearTimeout(historySaveTimer)
+  historySaveTimer = undefined
+  if (view) vscode.setState(saveHistory(documentUri, view.state))
+}
+
+function scheduleHistorySave(): void {
+  window.clearTimeout(historySaveTimer)
+  historySaveTimer = window.setTimeout(saveUndoHistory, 300)
+}
+
+/**
+ * Falls back to VS Code's document history when this editor has none, such as
+ * after switching from the source editor.
+ */
+function withDocumentHistory(
+  command: StateCommand,
+  type: 'undo' | 'redo'
+): Command {
+  return editor => {
+    if (command(editor)) return true
+    if (undoDepth(editor.state) === 0 && redoDepth(editor.state) === 0) {
+      vscode.postMessage({ type })
+    }
+    return true
+  }
 }
 
 /**
