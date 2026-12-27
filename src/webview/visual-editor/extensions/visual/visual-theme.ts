@@ -108,6 +108,30 @@ const mainVisualTheme = EditorView.theme({
     lineHeight: 'calc(var(--line-height) * 5/6)',
     textWrap: 'balance',
   },
+  // The editor of a title or author looks like the text that it replaces.
+  '.ol-cm-field-editor': {
+    cursor: 'text',
+    '& .cm-editor': {
+      background: 'transparent',
+      outline: 'none',
+      fontSize: 'inherit',
+      height: 'auto',
+    },
+    '& .cm-scroller': {
+      overflow: 'visible',
+      fontFamily: 'inherit',
+      fontSize: 'inherit',
+      lineHeight: 'inherit',
+    },
+    '& .cm-editor .cm-content.cm-content': {
+      padding: '0',
+      minWidth: '150px',
+      fontFamily: 'inherit',
+      fontSize: 'inherit',
+      lineHeight: 'inherit',
+    },
+    '& .cm-editor .cm-line.cm-line': { padding: '0', lineHeight: 'inherit' },
+  },
   '.ol-cm-authors': {
     display: 'flex',
     justifyContent: 'space-evenly',
