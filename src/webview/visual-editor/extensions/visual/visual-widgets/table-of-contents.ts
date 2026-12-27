@@ -129,6 +129,7 @@ function jumpToEntry(view: EditorView, index: number) {
   view.dispatch({
     selection: EditorSelection.cursor(position),
     effects: EditorView.scrollIntoView(entry.from, { y: 'start', yMargin: 16 }),
+    userEvent: 'select',
   })
   view.focus()
   flashLine(view, entry.from)

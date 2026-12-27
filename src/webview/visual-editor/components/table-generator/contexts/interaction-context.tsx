@@ -1,3 +1,5 @@
+import { reportCursor } from '../../../utils/cursor-location'
+import { mapOffset } from '../../../utils/map-offset'
 import { isolateHistory } from '@codemirror/commands'
 import { EditorSelection, type SelectionRange } from '@codemirror/state'
 import { toggleRanges } from '../../../commands/ranges'
@@ -36,6 +38,12 @@ import {
   SelectionContext,
   type SelectionContextValue,
 } from './selection-context'
+
+/** The part of a cell's source that is edited, without a tabular around it. */
+function cellSource(source: string) {
+  const content = unwrapSingleTabular(source)?.content ?? source
+  return { content, start: Math.max(0, source.indexOf(content)) }
+}
 
 type PointerStart = {
   wrapper: HTMLElement | null
@@ -294,6 +302,61 @@ export function TableInteractionProvider({
     return Boolean(current && current.content !== current.original)
   }, [])
 
+  const reportCaret = useCallback(
+    (draft: string, head: number) => {
+      const current = editingRef.current
+      if (!current) return
+      const position = parsed.cellPositions[current.row]?.[current.cellIndex]
+      if (!position) return
+      let written = current.lineStyle
+        ? fromCellText(draft, current.lineStyle)
+        : draft
+      let from = position.from
+      // Saving replaces the cell's source, including the space around it.
+      if (draft === current.original || written === current.initial) {
+        const raw = view.state.sliceDoc(position.from, position.to)
+        written = current.initial
+        from += Math.max(0, raw.indexOf(written))
+      }
+      const { content, start } = cellSource(written)
+      reportCursor(from + start + mapOffset(draft, content, head))
+    },
+    [parsed.cellPositions, view]
+  )
+
+  // Puts the caret in the cell that holds a position of the source.
+  useEffect(() => {
+    const onRestore = (event: Event) => {
+      const target = (event as CustomEvent<number>).detail
+      parsed.cellPositions.forEach((cells, row) => {
+        let column = 0
+        cells.forEach((position, cellIndex) => {
+          const first = column
+          column +=
+            model.rows[row].cells[cellIndex].multiColumn?.columnSpan ?? 1
+          if (target < position.from || target > position.to) return
+          const raw = view.state.sliceDoc(position.from, position.to)
+          const source = model.rows[row].cells[cellIndex].content.trim()
+          // A position in the source, which startEditing converts.
+          const caret = Math.max(
+            0,
+            target - position.from - Math.max(0, raw.indexOf(source))
+          )
+          setSelection(new TableSelection({ row, cell: first }))
+          startEditing(row, cellIndex, source, source, caret)
+        })
+      })
+    }
+    const onCommit = () => commitEditing(false)
+    window.addEventListener('restore-cursor', onRestore)
+    window.addEventListener('commit-cell-edit', onCommit)
+    return () => {
+      window.removeEventListener('restore-cursor', onRestore)
+      window.removeEventListener('commit-cell-edit', onCommit)
+    }
+  }, [commitEditing, model, parsed.cellPositions, setSelection, startEditing,
+      view])
+
   const stepHistory = useCallback(
     (step: HistoryStep) => {
       const current = editingRef.current
@@ -339,6 +402,7 @@ export function TableInteractionProvider({
           Math.min(doc.length, Math.max(0, position))
         ),
         scrollIntoView: true,
+        userEvent: 'select',
       })
       view.focus()
     },
@@ -720,6 +784,10 @@ export function TableInteractionProvider({
       }
       if (next) {
         event.preventDefault(); event.stopPropagation(); setSelection(next)
+        const { row, cell } = next.to
+        const position =
+          parsed.cellPositions[row]?.[model.getCellIndex(row, cell)]
+        if (position) reportCursor(position.from)
       }
     }
     const onCopy = (event: ClipboardEvent) => {
@@ -770,7 +838,7 @@ export function TableInteractionProvider({
     }
   }, [commitEditing, deleteSelection, editing, environment, model, pasteText,
       positions.tabular, selectedText, selectionState, setSelection,
-      startEditing, toggleSelectedCells, view, wrapperRef])
+      startEditing, toggleSelectedCells, view, wrapperRef, parsed.cellPositions])
 
   useEffect(() => {
     const wrapper = wrapperRef.current
@@ -840,10 +908,11 @@ export function TableInteractionProvider({
       leaveCell,
       requestAction,
       hasDraft,
+      reportCaret,
       stepHistory,
     }),
     [editing, startEditing, updateDraft, commitEditing, cancelEditing,
-      blurEditing, leaveCell, requestAction, hasDraft,
+      blurEditing, leaveCell, requestAction, hasDraft, reportCaret,
       stepHistory]
   )
   return (

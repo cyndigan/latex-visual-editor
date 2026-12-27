@@ -49,6 +49,7 @@ export function CellInput() {
     cancelEditing,
     leaveCell,
     stepHistory,
+    reportCaret,
   } = useTableEditing()
   const ref = useRef<HTMLDivElement>(null)
   const callbacks = useRef({
@@ -57,6 +58,7 @@ export function CellInput() {
     cancelEditing,
     leaveCell,
     stepHistory,
+    reportCaret,
   })
   callbacks.current = {
     updateDraft,
@@ -64,6 +66,7 @@ export function CellInput() {
     cancelEditing,
     leaveCell,
     stepHistory,
+    reportCaret,
   }
 
   useLayoutEffect(() => {
@@ -191,6 +194,12 @@ export function CellInput() {
             }
             if (update.docChanged) {
               callbacks.current.updateDraft(update.state.doc.toString())
+            }
+            if (update.docChanged || update.selectionSet) {
+              callbacks.current.reportCaret(
+                update.state.doc.toString(),
+                update.state.selection.main.head
+              )
             }
           }),
         ],

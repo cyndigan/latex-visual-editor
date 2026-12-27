@@ -50,6 +50,8 @@ export type EditingContextValue = {
   leaveCell(direction: CellDirection, x?: number): boolean
   /** Commits the current edit and then runs an action. */
   requestAction(action: TableAction): void
+  /** Records where in the source the caret of the edited cell is. */
+  reportCaret(draft: string, head: number): void
   /** Whether the edited cell holds text that is not yet in the document. */
   hasDraft(): boolean
   /** Undoes or redoes a change to the document from a cell. */

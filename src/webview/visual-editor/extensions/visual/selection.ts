@@ -48,6 +48,7 @@ export const placeCaret = (
   view.dispatch({
     selection: event.ctrlKey ? selection.addRange(range) : range,
     effects: EditorView.scrollIntoView(range.head),
+    userEvent: 'select',
   })
   view.focus()
 }

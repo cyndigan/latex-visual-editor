@@ -70,6 +70,15 @@ import { markDecorations } from './visual-editor/extensions/visual/mark-decorati
 import { visualLineNumbers } from './visual-editor/extensions/visual/line-numbers'
 import { pasteHtml } from './visual-editor/extensions/visual/paste-html'
 import { mousedown } from './visual-editor/extensions/visual/selection'
+import {
+  mapCursor,
+  restoreCursor,
+} from './visual-editor/utils/cursor-location'
+import {
+  generateTable,
+  validateParsedTable,
+} from './visual-editor/components/table-generator/utils'
+import type { SyntaxNode } from '@lezer/common'
 import { tableGeneratorTheme } from './visual-editor/extensions/visual/table-generator'
 import {
   visualHighlightStyle,
@@ -189,6 +198,15 @@ window.addEventListener('table-formatting-changed', event => {
   setToolbarToggle('bold', formatting.bold)
   setToolbarToggle('italic', formatting.italic)
 })
+/** The cursor in the source, also while it is inside a table or title. */
+let cursor = { anchor: 0, head: 0 }
+
+window.addEventListener('nested-cursor', event => {
+  const position = (event as CustomEvent<number>).detail
+  cursor = { anchor: position, head: position }
+  sendSelection(cursor)
+})
+
 window.addEventListener('table-mutated', event => {
   const {
     preserveScrollTop,
@@ -316,13 +334,12 @@ window.addEventListener('message', event => {
           new CustomEvent('table-menu-command', { detail: message.action })
         )
       } else if (message.command === 'syncState' && view && message.requestId) {
+        // Text being typed in a cell belongs to the document.
+        window.dispatchEvent(new CustomEvent('commit-cell-edit'))
         vscode.postMessage({
           type: 'stateSnapshot',
           requestId: message.requestId,
-          selection: {
-            anchor: view.state.selection.main.anchor,
-            head: view.state.selection.main.head,
-          },
+          selection: cursor,
           viewState: measureViewState(view),
         })
       } else if (
@@ -492,8 +509,22 @@ function createEditor(
             )
           })
         }
-        if (update.selectionSet) {
-          sendSelection(update.state.selection.main)
+        if (update.docChanged) {
+          cursor = {
+            anchor: mapCursor(update.changes, cursor.anchor),
+            head: mapCursor(update.changes, cursor.head),
+          }
+        }
+        // Only the user's own moves, not those made to redraw or tidy up.
+        const byUser = update.transactions.some(
+          tr =>
+            tr.selection &&
+            (tr.docChanged || tr.annotation(Transaction.userEvent))
+        )
+        if (byUser) {
+          const { anchor, head } = update.state.selection.main
+          cursor = { anchor, head }
+          sendSelection(cursor)
         }
         if (update.viewportChanged || update.geometryChanged) {
           scheduleViewState()
@@ -515,22 +546,69 @@ function createEditor(
   updateToolbarState()
   installImageDrop()
   window.addEventListener('figure-modal:open-modal', editSelectedFigure)
-  sendSelection(view.state.selection.main)
+  cursor = { anchor, head }
+  sendSelection(cursor)
+  // Shows the caret inside a table or title once the layout is in place.
+  const showCursor = () => {
+    if (!view) return
+    // A table is shown as source while the selection is in it.
+    const table = tableWithCellAt(view.state, cursor.head)
+    view.dispatch({
+      selection:
+        table === null
+          ? undefined
+          : EditorSelection.cursor(Math.max(0, table - 1)),
+      effects: EditorView.scrollIntoView(cursor.head),
+    })
+    requestAnimationFrame(() => restoreCursor(cursor.head))
+  }
+  if (!viewState) requestAnimationFrame(showCursor)
   if (viewState) {
     restoringViewState = true
     requestAnimationFrame(() => {
       if (viewState.source === 'visual') {
         document.querySelector('#editor')?.classList.add('restoring-view')
-        restoreVisualReopen(viewState.anchor, viewState.visualScrollTop)
+        restoreVisualReopen(
+          viewState.anchor,
+          viewState.visualScrollTop,
+          showCursor
+        )
       } else {
         centerVisualAnchor(viewState.anchor, () => {
           restoringViewState = false
-          sendViewState()
+          // The layout cannot be read until this update is over.
+          requestAnimationFrame(() => {
+            sendViewState()
+            showCursor()
+          })
         })
       }
     })
   }
   if (focusEditor) view.focus()
+}
+
+/** Where the table starts that has a cell at the position, if there is one. */
+function tableWithCellAt(state: EditorState, position: number): number | null {
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(position, -1)
+  while (node && !node.type.is('TabularEnvironment')) node = node.parent
+  if (!node) return null
+  try {
+    const parsed = generateTable(node, state)
+    const inCell = parsed.cellPositions
+      .flat()
+      .some(cell => position >= cell.from && position <= cell.to)
+    if (!inCell || !validateParsedTable(parsed)) {
+      return null
+    }
+  } catch {
+    return null
+  }
+  let start = node.from
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.type.is('TableEnvironment')) start = parent.from
+  }
+  return start
 }
 
 function revealReverseSyncSelection(selection: {
@@ -544,12 +622,17 @@ function revealReverseSyncSelection(selection: {
   view.dispatch({
     selection: EditorSelection.single(anchor, head),
     effects: EditorView.scrollIntoView(head, { y: 'center' }),
+    userEvent: 'select',
   })
   view.focus()
   flashLine(view, head)
 }
 
-function restoreVisualReopen(anchor: number, scrollTop?: number): void {
+function restoreVisualReopen(
+  anchor: number,
+  scrollTop?: number,
+  done?: () => void
+): void {
   waitForStableLayout(() => {
     if (view && scrollTop !== undefined) {
       view.scrollDOM.scrollTop = Math.min(
@@ -561,6 +644,7 @@ function restoreVisualReopen(anchor: number, scrollTop?: number): void {
       restoringViewState = false
       document.querySelector('#editor')?.classList.remove('restoring-view')
       sendViewState()
+      done?.()
     }))
   })
 }

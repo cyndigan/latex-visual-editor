@@ -88,16 +88,17 @@ export function activate(context: vscode.ExtensionContext): void {
     await replaceDocumentEditor(target, 'default')
     const sourceEditor = vscode.window.activeTextEditor
     if (
-      selection &&
-      sourceEditor?.document.uri.toString() === target.toString()
-    ) {
-      restoreTextEditorSelection(sourceEditor, selection)
-    }
-    if (
       viewState !== undefined &&
       sourceEditor?.document.uri.toString() === target.toString()
     ) {
       restoreTextEditorViewState(sourceEditor, viewState)
+    }
+    // Last, so that the cursor is scrolled into view.
+    if (
+      selection &&
+      sourceEditor?.document.uri.toString() === target.toString()
+    ) {
+      restoreTextEditorSelection(sourceEditor, selection)
     }
   }
 

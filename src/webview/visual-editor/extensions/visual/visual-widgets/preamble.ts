@@ -82,6 +82,7 @@ export class PreambleWidget extends WidgetType {
         view.dispatch({
           selection: EditorSelection.cursor(0),
           scrollIntoView: true,
+          userEvent: 'select',
         })
       }
     })
