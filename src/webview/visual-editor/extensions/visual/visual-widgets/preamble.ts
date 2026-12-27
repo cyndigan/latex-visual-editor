@@ -63,29 +63,14 @@ export class PreambleWidget extends WidgetType {
       className: 'ol-cm-preamble-expand-icon',
     })
     const helpText = document.createElement('div')
-    const helpLink = document.createElement('a')
-    helpLink.href =
-      'https://www.overleaf.com/learn/latex/Learn_LaTeX_in_30_minutes#The_preamble_of_a_document'
-    helpLink.target = '_blank'
-    const icon = createIcon({
-      type: 'help',
-      accessibilityLabel: view.state.phrase('learn_more'),
-    })
-    helpLink.appendChild(icon)
     const textNode = document.createElement('span')
     textNode.classList.add('ol-cm-preamble-text')
     textNode.textContent = this.getToggleText(view)
     helpText.appendChild(textNode)
-    if (this.expanded) {
-      helpText.append(document.createTextNode(' '), helpLink)
-    }
     element.append(helpText, expandIcon)
 
     element.addEventListener('mouseup', (event: MouseEvent) => {
       if (event.button !== 0) {
-        return true
-      }
-      if (helpLink.contains(event.target as Node | null)) {
         return true
       }
       event.preventDefault()

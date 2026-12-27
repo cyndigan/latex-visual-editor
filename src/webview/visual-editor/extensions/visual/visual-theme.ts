@@ -510,10 +510,18 @@ const mainVisualTheme = EditorView.theme({
   },
   '.ol-cm-preamble-expand-icon': {
     width: '32px',
-    lineHeight: '32px',
-    textAlign: 'center',
+    height: '32px',
+    fontSize: '0', // the chevron is drawn, as text characters sit too low
     transition: '0.2s ease-out',
     opacity: '0.5',
+    '&::after': {
+      content: '""',
+      width: '7px',
+      height: '7px',
+      borderRight: '1.5px solid currentColor',
+      borderBottom: '1.5px solid currentColor',
+      transform: 'translateY(-25%) rotate(45deg)',
+    },
     '.ol-cm-preamble-widget:hover &': {
       opacity: '1',
     },

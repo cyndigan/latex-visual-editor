@@ -1371,7 +1371,6 @@ function requestIdFor(prefix: string): string {
 
 const phrases: Record<string, string> = {
   expand: 'Expand',
-  learn_more: 'Learn more',
   hide_document_preamble: 'Hide document preamble',
   show_document_preamble: 'Show document preamble',
   end_of_document: 'End of document',
