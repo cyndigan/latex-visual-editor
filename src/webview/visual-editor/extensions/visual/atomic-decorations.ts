@@ -89,6 +89,8 @@ import {
 } from '../../utils/tree-operations/math'
 import { lineContainsOnlyNode } from './utils/line'
 import { lstInputListingArgument } from './utils/lstinputlisting'
+import { TableOfContentsWidget } from './visual-widgets/table-of-contents'
+import { getTocEntries } from '../../utils/tree-operations/table-of-contents'
 
 type Options = {
   previewByPath: (path: string) => PreviewPath | null
@@ -1225,6 +1227,24 @@ export const atomicDecorations = (options: Options) => {
                     Decoration.replace({}).range(range.from, range.to)
                   )
                   return false
+                }
+              } else if (commandName === '\\tableofcontents') {
+                const line = state.doc.lineAt(nodeRef.from)
+                if (
+                  line.text.trim() === commandName &&
+                  shouldDecorateFromLineEdges(state, nodeRef)
+                ) {
+                  const entries = getTocEntries(state, tree)
+                  // with nothing to list, the command stays visible
+                  if (entries.length) {
+                    decorations.push(
+                      Decoration.replace({
+                        widget: new TableOfContentsWidget(entries),
+                        block: true,
+                      }).range(line.from, line.to)
+                    )
+                    return false
+                  }
                 }
               } else if (commandName === '\\lstinputlisting') {
                 const argument = lstInputListingArgument(commandNode, state)

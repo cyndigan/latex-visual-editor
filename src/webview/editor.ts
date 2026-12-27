@@ -18,15 +18,11 @@ import {
   EditorSelection,
   EditorState,
   type EditorStateConfig,
-  StateEffect,
   type StateCommand,
-  StateField,
   Transaction,
 } from '@codemirror/state'
 import {
   type Command,
-  Decoration,
-  type DecorationSet,
   EditorView,
   type KeyBinding,
   keymap,
@@ -67,6 +63,7 @@ import {
   atomicDecorations,
   refreshAtomicDecorations,
 } from './visual-editor/extensions/visual/atomic-decorations'
+import { flashLine, lineFlash } from './visual-editor/extensions/line-flash'
 import { highlightCurrentLineNumber } from './visual-editor/extensions/visual/current-line-number'
 import { listItemMarker } from './visual-editor/extensions/visual/list-item-marker'
 import { markDecorations } from './visual-editor/extensions/visual/mark-decorations'
@@ -156,33 +153,6 @@ let metadata: WorkspaceMetadata = {
 }
 let useOverleafKeybindings = true
 let syntaxColors: Record<string, string> = {}
-// Match LaTeX Workshop's reverse-SyncTeX editor decoration lifetime.
-const reverseSyncHighlightDuration = 500
-const setReverseSyncHighlight = StateEffect.define<{
-  from: number
-  to: number
-}>()
-const clearReverseSyncHighlight = StateEffect.define<void>()
-const reverseSyncHighlight = StateField.define<DecorationSet>({
-  create: () => Decoration.none,
-  update(value, transaction) {
-    let decorations = value.map(transaction.changes)
-    for (const effect of transaction.effects) {
-      if (effect.is(setReverseSyncHighlight)) {
-        decorations = Decoration.set([
-          Decoration.mark({
-            class: 'cm-reverse-synctex-highlight',
-          }).range(effect.value.from, effect.value.to),
-        ])
-      } else if (effect.is(clearReverseSyncHighlight)) {
-        decorations = Decoration.none
-      }
-    }
-    return decorations
-  },
-  provide: field => EditorView.decorations.from(field),
-})
-let reverseSyncHighlightTimeout: number | undefined
 let lastTableMutationRange: { from: number; to: number } | undefined
 let tableFormattingState: { bold: boolean; italic: boolean } | undefined
 
@@ -442,7 +412,7 @@ function createEditor(
       visualLineNumbers,
       foldGutter({ openText: '▾', closedText: '▸' }),
       highlightCurrentLineNumber,
-      reverseSyncHighlight,
+      lineFlash,
       EditorView.contentAttributes.of({ 'aria-label': 'Visual Editor editing' }),
       keymap.of([
         ...documentUndoKeymap,
@@ -567,25 +537,12 @@ function revealReverseSyncSelection(selection: {
   const documentLength = view.state.doc.length
   const anchor = Math.min(Math.max(0, selection.anchor), documentLength)
   const head = Math.min(Math.max(0, selection.head), documentLength)
-  const line = view.state.doc.lineAt(head)
   view.dispatch({
     selection: EditorSelection.single(anchor, head),
-    effects: [
-      EditorView.scrollIntoView(head, { y: 'center' }),
-      setReverseSyncHighlight.of({
-        from: line.from,
-        to: Math.max(line.from, line.to),
-      }),
-    ],
+    effects: EditorView.scrollIntoView(head, { y: 'center' }),
   })
   view.focus()
-  if (reverseSyncHighlightTimeout !== undefined) {
-    window.clearTimeout(reverseSyncHighlightTimeout)
-  }
-  reverseSyncHighlightTimeout = window.setTimeout(() => {
-    view?.dispatch({ effects: clearReverseSyncHighlight.of(undefined) })
-    reverseSyncHighlightTimeout = undefined
-  }, reverseSyncHighlightDuration)
+  flashLine(view, head)
 }
 
 function restoreVisualReopen(anchor: number, scrollTop?: number): void {
