@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { CellLineStyle } from '../cell-lines'
+import type { HistoryStep } from '../document-history'
 
 /** An offset, or the first or last line at a horizontal position. */
 export type CaretPosition = number | { x: number; line: 'first' | 'last' }
@@ -14,7 +15,14 @@ export type CellDirection =
 
 /** Something to do once the current edit is part of the document. */
 export type TableAction =
-  | { type: 'edit'; row: number; column: number; caret?: CaretPosition }
+  | {
+      type: 'edit'
+      row: number
+      column: number
+      caret?: CaretPosition
+      /** Stay within the table instead of adding to it. */
+      clamp?: boolean
+    }
   | { type: 'menu'; x: number; y: number }
 
 export type EditingCell = {
@@ -42,6 +50,8 @@ export type EditingContextValue = {
   leaveCell(direction: CellDirection, x?: number): boolean
   /** Commits the current edit and then runs an action. */
   requestAction(action: TableAction): void
+  /** Undoes or redoes a change to the document from a cell. */
+  stepHistory(step: HistoryStep): void
 }
 
 export const EditingContext = createContext<EditingContextValue | null>(null)

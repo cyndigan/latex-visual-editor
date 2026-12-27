@@ -5,6 +5,7 @@ import { act } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { LaTeXLanguage } from '../../languages/latex/latex-language'
 import { atomicDecorations } from './atomic-decorations'
+import { history } from '@codemirror/commands'
 
 ;(
   globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -24,6 +25,7 @@ describe('editing in the visual editor', () => {
         parent: document.body,
         extensions: [
           LaTeXLanguage,
+          history(),
           atomicDecorations({ previewByPath: () => null }),
         ],
       })
@@ -96,6 +98,32 @@ C & D \\
     expect(
       cells().map(cell => cell.classList.contains('selected'))
     ).toEqual([true, true, false, false])
+  })
+
+  const pressUndo = () =>
+    act(() => {
+      view.dom
+        .querySelector('.table-generator-cell-input .cm-content')!
+        .dispatchEvent(
+          new KeyboardEvent('keydown', {
+            bubbles: true,
+            cancelable: true,
+            key: 'z',
+            keyCode: 90,
+            ctrlKey: true,
+          })
+        )
+    })
+
+  it('undoes an added row from the cell that it moved to', async () => {
+    open(table)
+    click(3)
+    press('Tab')
+    expect(view.state.doc.toString()).not.toBe(table)
+    pressUndo()
+    await act(() => new Promise(resolve => setTimeout(resolve, 100)))
+    expect(view.state.doc.toString()).toBe(table)
+    expect(editedCell()).toBeGreaterThanOrEqual(0)
   })
 
   it('adds a line to the cell with Enter', () => {

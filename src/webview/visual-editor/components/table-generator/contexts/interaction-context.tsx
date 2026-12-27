@@ -1,4 +1,4 @@
-import { isolateHistory, redo, undo } from '@codemirror/commands'
+import { isolateHistory } from '@codemirror/commands'
 import { EditorSelection, type SelectionRange } from '@codemirror/state'
 import { toggleRanges } from '../../../commands/ranges'
 import {
@@ -15,6 +15,7 @@ import { TableSelection } from '../table-selection'
 import { typesetSourcePosition } from '../../../extensions/visual/utils/source-position'
 import { unwrapSingleTabular } from '../rich-content'
 import { fromCellText, toCellText } from '../cell-lines'
+import { documentHistory, type HistoryStep } from '../document-history'
 import {
   deleteTableSelectionChanges,
   pasteTableChanges,
@@ -74,10 +75,17 @@ export function TableInteractionProvider({
   const [selectionState, setSelectionState] = useState<TableSelection | null>(
     () => {
       const wrapper = wrapperRef.current
-      return (
-        persistedSelectionsByPosition.get(selectionKey)?.explode(model) ??
-        (wrapper ? persistedSelections.get(wrapper)?.explode(model) ?? null : null)
-      )
+      const persisted =
+        persistedSelectionsByPosition.get(selectionKey) ??
+        (wrapper ? persistedSelections.get(wrapper) : undefined)
+      // Undo can remove the rows or columns that were selected.
+      const fits =
+        persisted &&
+        [persisted.from, persisted.to].every(
+          ({ row, cell }) =>
+            row < model.rows.length && cell < model.columns.length
+        )
+      return fits ? persisted.explode(model) : null
     }
   )
   const [editing, setEditing] = useState<EditingCell | null>(null)
@@ -279,6 +287,35 @@ export function TableInteractionProvider({
       )
     },
     [commitEditing, view, wrapperRef]
+  )
+
+  const stepHistory = useCallback(
+    (step: HistoryStep) => {
+      const current = editingRef.current
+      const wrapper = wrapperRef.current
+      if (!current || !wrapper) return
+      const column = model.rows[current.row].cells
+        .slice(0, current.cellIndex)
+        .reduce((sum, cell) => sum + (cell.multiColumn?.columnSpan ?? 1), 0)
+      const before = view.state.doc
+      view.state.facet(documentHistory)(view, step)
+      if (view.state.doc === before) return
+      // Stay in the table, so that the next step also works.
+      if (!wrapper.isConnected) {
+        view.focus()
+        return
+      }
+      wrapper.dispatchEvent(
+        new CustomEvent(ACTION_EVENT, {
+          detail: {
+            action: { type: 'edit', row: current.row, column, clamp: true },
+            changed: true,
+            attempt: 0,
+          },
+        })
+      )
+    },
+    [model, view, wrapperRef]
   )
 
   const leaveTable = useCallback(
@@ -519,9 +556,11 @@ export function TableInteractionProvider({
         return
       }
       if (view.state.readOnly) return
-      const { row, column, caret } = action
+      const { caret, clamp } = action
       const lastRow = model.rows.length - 1
       const lastColumn = model.columns.length - 1
+      const row = clamp ? Math.min(action.row, lastRow) : action.row
+      const column = clamp ? Math.min(action.column, lastColumn) : action.column
       if (row <= lastRow && column <= lastColumn) {
         const index = model.getCellIndex(row, column)
         const source = model.rows[row].cells[index].content.trim()
@@ -665,7 +704,7 @@ export function TableInteractionProvider({
         } else if (lower === 'z') {
           event.preventDefault(); event.stopPropagation()
           const preserveScrollTop = view.scrollDOM.scrollTop
-          event.shiftKey ? redo(view) : undo(view)
+          view.state.facet(documentHistory)(view, event.shiftKey ? 'redo' : 'undo')
           window.dispatchEvent(
             new CustomEvent('table-mutated', {
               detail: {
@@ -675,7 +714,8 @@ export function TableInteractionProvider({
             })
           )
         } else if (lower === 'y') {
-          event.preventDefault(); event.stopPropagation(); redo(view)
+          event.preventDefault(); event.stopPropagation()
+          view.state.facet(documentHistory)(view, 'redo')
         }
         return
       }
@@ -822,9 +862,10 @@ export function TableInteractionProvider({
       blurEditing,
       leaveCell,
       requestAction,
+      stepHistory,
     }),
     [editing, startEditing, updateDraft, commitEditing, cancelEditing,
-      blurEditing, leaveCell, requestAction]
+      blurEditing, leaveCell, requestAction, stepHistory]
   )
   return (
     <SelectionContext.Provider value={selectionValue}>

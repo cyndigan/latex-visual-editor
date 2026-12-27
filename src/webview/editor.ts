@@ -88,6 +88,10 @@ import { findCurrentSectionHeadingLevel } from './visual-editor/extensions/toolb
 import { ancestorListType } from './visual-editor/extensions/toolbar/lists'
 import { withinFormattingCommand } from './visual-editor/utils/tree-operations/formatting'
 import { bracketMatching } from './visual-editor/extensions/bracket-matching'
+import {
+  documentHistory,
+  type HistoryStep,
+} from './visual-editor/components/table-generator/document-history'
 import { mathPreview } from './visual-editor/extensions/math-preview'
 import { referenceLinks } from './visual-editor/extensions/reference-links'
 import { autoPair } from './visual-editor/extensions/auto-pair'
@@ -364,6 +368,22 @@ const documentUndoKeymap: KeyBinding[] = [
   { key: 'Mod-Shift-z', run: withDocumentHistory(redo, 'redo') },
 ]
 
+/** Undoes or redoes a document change on behalf of a table. */
+function stepDocumentHistory(editor: EditorView, step: HistoryStep) {
+  const command = step === 'undo' ? undo : redo
+  withDocumentHistory(command, step)(editor)
+}
+
+// Removing the focused element, such as part of a table, leaves no focus.
+window.addEventListener('keydown', event => {
+  if (!view || event.defaultPrevented || event.target !== document.body) return
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+  const key = event.key.toLowerCase()
+  if (key !== 'z' && key !== 'y') return
+  event.preventDefault()
+  stepDocumentHistory(view, key === 'y' || event.shiftKey ? 'redo' : 'undo')
+})
+
 function runFoldingCommand(command: string, editor: EditorView): boolean {
   const directCommands: Record<string, (view: EditorView) => boolean> = {
     fold: foldCode,
@@ -417,6 +437,7 @@ function createEditor(
       LaTeXLanguage,
       EditorState.phrases.of(phrases),
       history({ newGroupDelay: 250 }),
+      documentHistory.of(stepDocumentHistory),
       EditorView.lineWrapping,
       visualLineNumbers,
       foldGutter({ openText: '▾', closedText: '▸' }),
