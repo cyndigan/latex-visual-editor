@@ -73,6 +73,9 @@ export const loadMathJax = async (options?: {
           processEscapes: true,
           processEnvironments: true,
           useLabelIds: settings.useLabelIds,
+          // MathJax starts over after loading a font, and would then report
+          // the formula's own label as a duplicate.
+          ignoreDuplicateLabels: true,
         },
         output: {
           displayOverflow: 'linebreak',

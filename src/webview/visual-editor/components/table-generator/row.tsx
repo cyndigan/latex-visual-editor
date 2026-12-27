@@ -1,6 +1,5 @@
 import type { RowData } from './table-model'
 import { Cell } from './cell'
-import { RowSelector } from './selectors'
 import { useTableContext } from './contexts/table-context'
 
 export function Row({ row, rowIndex }: { row: RowData; rowIndex: number }) {
@@ -8,7 +7,6 @@ export function Row({ row, rowIndex }: { row: RowData; rowIndex: number }) {
   let logicalColumn = 0
   return (
     <tr>
-      <RowSelector row={rowIndex} />
       {row.cells.map((cell, cellIndex) => {
         const fromColumn = logicalColumn
         logicalColumn += cell.multiColumn?.columnSpan ?? 1

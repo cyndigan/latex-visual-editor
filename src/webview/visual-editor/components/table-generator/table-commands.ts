@@ -234,14 +234,21 @@ export function insertRow(
   table: TableData
 ): void {
   const { minY, maxY } = selection.normalized()
-  const at = below
-    ? positions.rowPositions[maxY].to
-    : positions.rowPositions[minY].from
   const border = table.getBorderTheme() === BorderTheme.FULLY_BORDERED
     ? '\\hline'
     : ''
+  // Keep a closing line, such as \bottomrule, below the last row.
+  const beforeClosingLine =
+    !border && table.rows[maxY].borderBottom > 0
+      ? positions.rowSeparators[maxY]?.to
+      : undefined
+  const at = below
+    ? (beforeClosingLine ?? positions.rowPositions[maxY].to)
+    : positions.rowPositions[minY].from
   const needsInitialBreak =
-    below && positions.rowSeparators.length === table.rows.length - 1
+    below &&
+    maxY === table.rows.length - 1 &&
+    positions.rowSeparators.length === table.rows.length - 1
       ? '\\\\'
       : ''
   const initialBorder =

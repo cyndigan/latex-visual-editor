@@ -13,9 +13,17 @@ export class TableSelection {
   readonly from: TableCoordinate
   readonly to: TableCoordinate
 
-  constructor(from: TableCoordinate, to: TableCoordinate = from) {
+  /** The cell only holds the text caret, so it is not shown as selected. */
+  readonly caret: boolean
+
+  constructor(
+    from: TableCoordinate,
+    to: TableCoordinate = from,
+    caret = false
+  ) {
     this.from = from
     this.to = to
+    this.caret = caret
   }
 
   normalized() {
@@ -80,24 +88,6 @@ export class TableSelection {
       if (next.eq(selection)) return selection
       selection = next
     }
-  }
-
-  selectRow(row: number, extend: boolean, table: TableData): TableSelection {
-    return new TableSelection(
-      { row: extend ? this.from.row : row, cell: 0 },
-      { row, cell: table.columns.length - 1 }
-    ).explode(table)
-  }
-
-  selectColumn(
-    column: number,
-    extend: boolean,
-    table: TableData
-  ): TableSelection {
-    return new TableSelection(
-      { row: 0, cell: extend ? this.from.cell : column },
-      { row: table.rows.length - 1, cell: column }
-    ).explode(table)
   }
 
   isRowSelected(row: number, table: TableData): boolean {

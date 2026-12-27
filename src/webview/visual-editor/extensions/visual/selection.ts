@@ -35,6 +35,24 @@ export const placeSelectionInsideBlock = (
   return { selection, effects: EditorView.scrollIntoView(line.to) }
 }
 
+/** Moves the caret to a clicked position, like a click in ordinary text. */
+export const placeCaret = (
+  view: EditorView,
+  event: MouseEvent,
+  position: number
+) => {
+  const { selection } = view.state
+  const range = event.shiftKey
+    ? EditorSelection.range(selection.main.anchor, position)
+    : EditorSelection.cursor(position)
+  view.dispatch({
+    selection: event.ctrlKey ? selection.addRange(range) : range,
+    effects: EditorView.scrollIntoView(range.head),
+    userEvent: 'select',
+  })
+  view.focus()
+}
+
 export const extendBackwardsOverEmptyLines = (
   doc: Text,
   line: Line,

@@ -44,6 +44,7 @@ export class TabularWidget extends WidgetType {
           tabularNode={this.tabularNode}
           tableNode={this.tableNode}
           directTableChild={this.isDirectChildOfTableEnvironment}
+          content={this.content}
         />
       )
     })

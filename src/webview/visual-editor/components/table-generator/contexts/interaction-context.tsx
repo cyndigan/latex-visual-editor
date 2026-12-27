@@ -1,9 +1,12 @@
-import { isolateHistory, redo, undo } from '@codemirror/commands'
+import { reportCursor } from '../../../utils/cursor-location'
+import { mapOffset } from '../../../utils/map-offset'
+import { isolateHistory } from '@codemirror/commands'
 import { EditorSelection, type SelectionRange } from '@codemirror/state'
 import { toggleRanges } from '../../../commands/ranges'
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,29 +14,46 @@ import {
   type RefObject,
 } from 'react'
 import { TableSelection } from '../table-selection'
+import { typesetSourcePosition } from '../../../extensions/visual/utils/source-position'
 import { unwrapSingleTabular } from '../rich-content'
+import { fromCellText, toCellText } from '../cell-lines'
+import { documentHistory, type HistoryStep } from '../document-history'
 import {
   deleteTableSelectionChanges,
   pasteTableChanges,
   selectedTableText,
 } from '../selection-operations'
+import { insertColumn, insertRow } from '../table-commands'
 import { useTableContext } from './table-context'
+import { useTableUI } from './ui-context'
 import {
   EditingContext,
+  type CaretPosition,
+  type CellDirection,
   type EditingCell,
   type EditingContextValue,
+  type TableAction,
 } from './editing-context'
 import {
   SelectionContext,
   type SelectionContextValue,
 } from './selection-context'
 
+/** The part of a cell's source that is edited, without a tabular around it. */
+function cellSource(source: string) {
+  const content = unwrapSingleTabular(source)?.content ?? source
+  return { content, start: Math.max(0, source.indexOf(content)) }
+}
+
 type PointerStart = {
+  wrapper: HTMLElement | null
   x: number
   y: number
   row: number
   fromColumn: number
   toColumn: number
+  /** Whether it started in the cell being edited, where dragging selects text. */
+  inEditor: boolean
 }
 
 type TableFormattingState = {
@@ -42,31 +62,44 @@ type TableFormattingState = {
 }
 
 let activeTable: HTMLElement | null = null
+// Kept outside the component: pressing another cell commits the current edit,
+// which remounts the table before the mouse button is released.
+let pointerStart: PointerStart | null = null
 const persistedSelections = new WeakMap<HTMLElement, TableSelection>()
 const persistedSelectionsByPosition = new Map<number, TableSelection>()
 const DRAG_THRESHOLD = 4
+const ACTION_EVENT = 'table-action'
+const ACTION_RETRY_DELAY = 20
+const MAX_ACTION_ATTEMPTS = 100
 
 export function TableInteractionProvider({
   wrapperRef,
   children,
 }: PropsWithChildren<{ wrapperRef: RefObject<HTMLDivElement | null> }>) {
-  const { view, parsed, positions, environment } = useTableContext()
+  const { view, parsed, positions, environment, content } = useTableContext()
+  const { requestCommand } = useTableUI()
   const model = parsed.table
   const selectionKey = positions.tabular.from
   const [selectionState, setSelectionState] = useState<TableSelection | null>(
     () => {
       const wrapper = wrapperRef.current
-      return (
-        persistedSelectionsByPosition.get(selectionKey)?.explode(model) ??
-        (wrapper ? persistedSelections.get(wrapper)?.explode(model) ?? null : null)
-      )
+      const persisted =
+        persistedSelectionsByPosition.get(selectionKey) ??
+        (wrapper ? persistedSelections.get(wrapper) : undefined)
+      // Undo can remove the rows or columns that were selected.
+      const fits =
+        persisted &&
+        [persisted.from, persisted.to].every(
+          ({ row, cell }) =>
+            row < model.rows.length && cell < model.columns.length
+        )
+      return fits ? persisted.explode(model) : null
     }
   )
   const [editing, setEditing] = useState<EditingCell | null>(null)
   const editingRef = useRef<EditingCell | null>(null)
   const [dragging, setDragging] = useState(false)
   const draggingRef = useRef(false)
-  const pointer = useRef<PointerStart | null>(null)
   const exitOnMouseUp = useRef(false)
 
   const selectedText = useCallback(
@@ -129,15 +162,27 @@ export function TableInteractionProvider({
     view.dispatch({ selection: EditorSelection.cursor(position) })
   }, [environment, positions.tabular, view])
 
-  const commitEditing = useCallback(() => {
+  // Show which cell the keyboard and toolbar act on once its caret is gone.
+  const highlightEditedCell = useCallback(() => {
+    if (selectionState?.caret) {
+      setSelection(new TableSelection(selectionState.from, selectionState.to))
+    }
+  }, [selectionState, setSelection])
+
+  const commitEditing = useCallback((highlight = true) => {
     const current = editingRef.current
     if (!current) return
     editingRef.current = null
     setEditing(null)
-    const content = current.wrapper
-      ? `${current.wrapper.prefix}${current.content}${current.wrapper.suffix}`
+    // Avoid a flash when the pointer is already moving the caret elsewhere.
+    if (highlight && !pointerStart && !exitOnMouseUp.current) {
+      highlightEditedCell()
+    }
+    if (view.state.readOnly || current.content === current.original) return
+    const content = current.lineStyle
+      ? fromCellText(current.content, current.lineStyle)
       : current.content
-    if (view.state.readOnly || content === current.initial) return
+    if (content === current.initial) return
     const position = parsed.cellPositions[current.row]?.[current.cellIndex]
     if (!position) return
     keepExpanded()
@@ -145,36 +190,86 @@ export function TableInteractionProvider({
       changes: { ...position, insert: content },
       userEvent: 'input',
     })
-  }, [keepExpanded, parsed.cellPositions, view])
+  }, [highlightEditedCell, keepExpanded, parsed.cellPositions, view])
 
   const cancelEditing = useCallback(() => {
     editingRef.current = null
     setEditing(null)
-  }, [])
+    highlightEditedCell()
+  }, [highlightEditedCell])
+  const blurEditing = useCallback(
+    (next: EventTarget | null) => {
+      // Escape and Tab end the edit before the editor loses focus.
+      if (!editingRef.current) return
+      // Cells are only highlighted when the user selects them.
+      if (!wrapperRef.current?.contains(next as Node | null)) setSelection(null)
+      commitEditing(false)
+    },
+    [commitEditing, setSelection, wrapperRef]
+  )
   const startEditing = useCallback(
     (
       row: number,
       cellIndex: number,
       source: string,
-      initial: string = source
+      initial: string = source,
+      caret?: CaretPosition
     ) => {
       if (view.state.readOnly) return
       if (editingRef.current) commitEditing()
       const wrapper = unwrapSingleTabular(source)
-      const content = initial === source ? (wrapper?.content ?? source) : initial
-      const next = {
+      const column = model.rows[row].cells
+        .slice(0, cellIndex)
+        .reduce((sum, cell) => sum + (cell.multiColumn?.columnSpan ?? 1), 0)
+      // A nested tabular with several columns is edited as it is written.
+      const isTable = Boolean(wrapper && /(^|[^\\])&/.test(wrapper.content))
+      const cellText = toCellText(wrapper?.content ?? source)
+      const text = isTable ? wrapper!.content : cellText.text
+      const specification =
+        model.rows[row].cells[cellIndex].multiColumn?.columns.specification[0] ??
+        model.columns[column]
+      const next: EditingCell = {
         row,
         cellIndex,
-        content,
+        content: initial === source ? text : initial,
+        original: text,
         initial: source,
-        wrapper: wrapper
-          ? { prefix: wrapper.prefix, suffix: wrapper.suffix }
-          : undefined,
+        lineStyle:
+          isTable
+            ? undefined
+            : {
+                paragraph:
+                  specification.isParagraphColumn ||
+                  specification.content.includes('X'),
+                alignment: specification.alignment,
+                wrapper: wrapper
+                  ? { prefix: wrapper.prefix, suffix: wrapper.suffix }
+                  : undefined,
+              },
+        caret:
+          typeof caret !== 'number'
+            ? caret
+            : isTable
+              ? Math.max(0, caret - wrapper!.prefix.length)
+              : cellText.offset(caret - (wrapper?.prefix.length ?? 0)),
       }
+      // Content that stays a table keeps its surroundings.
+      if (isTable) {
+        next.lineStyle = undefined
+        next.original = `${wrapper!.prefix}${text}${wrapper!.suffix}`
+      }
+      const bounds = model.getCellBoundaries(row, column)
+      setSelection(
+        new TableSelection(
+          { row, cell: bounds.from },
+          { row, cell: bounds.to },
+          true
+        )
+      )
       editingRef.current = next
       setEditing(next)
     },
-    [commitEditing, view.state.readOnly]
+    [commitEditing, model, setSelection, view.state.readOnly]
   )
   const updateDraft = useCallback(
     (content: string) => {
@@ -187,55 +282,216 @@ export function TableInteractionProvider({
     []
   )
 
-  const selectRow = useCallback(
-    (row: number, extend: boolean) =>
-      setSelection(
-        selectionState
-          ? selectionState.selectRow(row, extend, model)
-          : new TableSelection(
-              { row, cell: 0 },
-              { row, cell: model.columns.length - 1 }
-            )
-      ),
-    [model, selectionState, setSelection]
+  // Committing an edit replaces this component once the document is parsed, so
+  // follow-up actions go through the element, which outlives it.
+  const requestAction = useCallback(
+    (action: TableAction) => {
+      const before = view.state.doc
+      commitEditing(false)
+      wrapperRef.current?.dispatchEvent(
+        new CustomEvent(ACTION_EVENT, {
+          detail: { action, changed: view.state.doc !== before, attempt: 0 },
+        })
+      )
+    },
+    [commitEditing, view, wrapperRef]
   )
-  const selectColumn = useCallback(
-    (column: number, extend: boolean) =>
-      setSelection(
-        selectionState
-          ? selectionState.selectColumn(column, extend, model)
-          : new TableSelection(
-              { row: 0, cell: column },
-              { row: model.rows.length - 1, cell: column }
-            )
-      ),
-    [model, selectionState, setSelection]
+
+  const hasDraft = useCallback(() => {
+    const current = editingRef.current
+    return Boolean(current && current.content !== current.original)
+  }, [])
+
+  const reportCaret = useCallback(
+    (draft: string, head: number) => {
+      const current = editingRef.current
+      if (!current) return
+      const position = parsed.cellPositions[current.row]?.[current.cellIndex]
+      if (!position) return
+      let written = current.lineStyle
+        ? fromCellText(draft, current.lineStyle)
+        : draft
+      let from = position.from
+      // Saving replaces the cell's source, including the space around it.
+      if (draft === current.original || written === current.initial) {
+        const raw = view.state.sliceDoc(position.from, position.to)
+        written = current.initial
+        from += Math.max(0, raw.indexOf(written))
+      }
+      const { content, start } = cellSource(written)
+      reportCursor(from + start + mapOffset(draft, content, head))
+    },
+    [parsed.cellPositions, view]
+  )
+
+  // Puts the caret in the cell that holds a position of the source.
+  useEffect(() => {
+    const onRestore = (event: Event) => {
+      const target = (event as CustomEvent<number>).detail
+      parsed.cellPositions.forEach((cells, row) => {
+        let column = 0
+        cells.forEach((position, cellIndex) => {
+          const first = column
+          column +=
+            model.rows[row].cells[cellIndex].multiColumn?.columnSpan ?? 1
+          if (target < position.from || target > position.to) return
+          const raw = view.state.sliceDoc(position.from, position.to)
+          const source = model.rows[row].cells[cellIndex].content.trim()
+          // A position in the source, which startEditing converts.
+          const caret = Math.max(
+            0,
+            target - position.from - Math.max(0, raw.indexOf(source))
+          )
+          setSelection(new TableSelection({ row, cell: first }))
+          startEditing(row, cellIndex, source, source, caret)
+        })
+      })
+    }
+    const onCommit = () => commitEditing(false)
+    window.addEventListener('restore-cursor', onRestore)
+    window.addEventListener('commit-cell-edit', onCommit)
+    return () => {
+      window.removeEventListener('restore-cursor', onRestore)
+      window.removeEventListener('commit-cell-edit', onCommit)
+    }
+  }, [commitEditing, model, parsed.cellPositions, setSelection, startEditing,
+      view])
+
+  const stepHistory = useCallback(
+    (step: HistoryStep) => {
+      const current = editingRef.current
+      const wrapper = wrapperRef.current
+      if (!current || !wrapper) return
+      const column = model.rows[current.row].cells
+        .slice(0, current.cellIndex)
+        .reduce((sum, cell) => sum + (cell.multiColumn?.columnSpan ?? 1), 0)
+      const before = view.state.doc
+      view.state.facet(documentHistory)(view, step)
+      if (view.state.doc === before) return
+      // Stay in the table, so that the next step also works.
+      if (!wrapper.isConnected) {
+        view.focus()
+        return
+      }
+      wrapper.dispatchEvent(
+        new CustomEvent(ACTION_EVENT, {
+          detail: {
+            action: { type: 'edit', row: current.row, column, clamp: true },
+            changed: true,
+            attempt: 0,
+          },
+        })
+      )
+    },
+    [model, view, wrapperRef]
+  )
+
+  const leaveTable = useCallback(
+    (side: 'before' | 'after') => {
+      const range = environment?.table ?? positions.tabular
+      const lengthBefore = view.state.doc.length
+      setSelection(null)
+      commitEditing(false)
+      const { doc } = view.state
+      const position =
+        side === 'before'
+          ? range.from - 1
+          : range.to + (doc.length - lengthBefore) + 1
+      view.dispatch({
+        selection: EditorSelection.cursor(
+          Math.min(doc.length, Math.max(0, position))
+        ),
+        scrollIntoView: true,
+        userEvent: 'select',
+      })
+      view.focus()
+    },
+    [commitEditing, environment, positions.tabular, setSelection, view]
+  )
+
+  const leaveCell = useCallback(
+    (direction: CellDirection, x = 0): boolean => {
+      const current = editingRef.current
+      if (!current) return false
+      const { row } = current
+      const start = model.rows[row].cells
+        .slice(0, current.cellIndex)
+        .reduce((sum, cell) => sum + (cell.multiColumn?.columnSpan ?? 1), 0)
+      const { from, to } = model.getCellBoundaries(row, start)
+      const lastRow = model.rows.length - 1
+      const lastColumn = model.columns.length - 1
+      const edit = (row: number, column: number, caret?: CaretPosition) => {
+        requestAction({ type: 'edit', row, column, caret })
+        return true
+      }
+      const leave = (side: 'before' | 'after') => {
+        leaveTable(side)
+        return true
+      }
+
+      switch (direction) {
+        case 'next':
+          return to < lastColumn ? edit(row, to + 1) : edit(row + 1, 0)
+        case 'previous':
+          if (from > 0) return edit(row, from - 1)
+          return row > 0 && edit(row - 1, lastColumn)
+        case 'left':
+          if (from > 0) return edit(row, from - 1)
+          return row > 0 ? edit(row - 1, lastColumn) : leave('before')
+        case 'right':
+          if (to < lastColumn) return edit(row, to + 1, 0)
+          return row < lastRow ? edit(row + 1, 0, 0) : leave('after')
+        case 'up':
+          return row > 0
+            ? edit(row - 1, from, { x, line: 'last' })
+            : leave('before')
+        case 'down':
+          return row < lastRow
+            ? edit(row + 1, from, { x, line: 'first' })
+            : leave('after')
+      }
+    },
+    [leaveTable, model, requestAction]
   )
 
   const pointerDown = useCallback(
-    (event: React.MouseEvent, row: number, fromColumn: number, toColumn: number) => {
+    (
+      event: React.MouseEvent,
+      row: number,
+      fromColumn: number,
+      toColumn: number,
+      inEditor = false
+    ) => {
       if (event.button !== 0) return
-      event.preventDefault()
-      document.getSelection()?.removeAllRanges()
+      if (!inEditor) {
+        event.preventDefault()
+        document.getSelection()?.removeAllRanges()
+      }
       activeTable = wrapperRef.current
-      wrapperRef.current?.focus({ preventScroll: true })
-      pointer.current = {
+      pointerStart = {
+        wrapper: wrapperRef.current,
         x: event.clientX,
         y: event.clientY,
         row,
         fromColumn,
         toColumn,
+        inEditor,
       }
+      if (!inEditor) wrapperRef.current?.focus({ preventScroll: true })
     },
     [wrapperRef]
   )
   const pointerMove = useCallback(
     (event: React.MouseEvent, row: number, fromColumn: number) => {
-      const start = pointer.current
-      if (!start || event.buttons !== 1) return
+      const start = pointerStart
+      if (start?.wrapper !== wrapperRef.current || event.buttons !== 1) return
+      const sameCell = row === start.row && fromColumn === start.fromColumn
+      if (start.inEditor && sameCell) return
+      const leavesEditor = start.inEditor
+      start.inEditor = false
       if (!draggingRef.current) {
         const distance = Math.hypot(event.clientX - start.x, event.clientY - start.y)
-        if (distance < DRAG_THRESHOLD && row === start.row && fromColumn === start.fromColumn) {
+        if (distance < DRAG_THRESHOLD && sameCell) {
           return
         }
         draggingRef.current = true
@@ -255,14 +511,16 @@ export function TableInteractionProvider({
           { row, cell: fromColumn }
         )
       )
+      // Moving focus ends the edit and keeps the new selection.
+      if (leavesEditor) wrapperRef.current?.focus({ preventScroll: true })
     },
-    [setSelection]
+    [setSelection, wrapperRef]
   )
   const pointerUp = useCallback(
-    (row: number, cellIndex: number, source: string) => {
-      if (!pointer.current) return
+    (event: React.MouseEvent, row: number, cellIndex: number, source: string) => {
+      if (pointerStart?.wrapper !== wrapperRef.current) return
       const wasDragging = draggingRef.current
-      pointer.current = null
+      pointerStart = null
       draggingRef.current = false
       setDragging(false)
       if (!wasDragging) {
@@ -270,10 +528,14 @@ export function TableInteractionProvider({
           .slice(0, cellIndex)
           .reduce((sum, cell) => sum + (cell.multiColumn?.columnSpan ?? 1), 0))
         setSelection(new TableSelection({ row, cell: bounds.from }))
-        startEditing(row, cellIndex, source)
+        const caret = typesetSourcePosition(event.currentTarget, source, {
+          x: event.clientX,
+          y: event.clientY,
+        })
+        startEditing(row, cellIndex, source, source, caret ?? undefined)
       }
     },
-    [model, setSelection, startEditing]
+    [model, setSelection, startEditing, wrapperRef]
   )
 
   const deleteSelection = useCallback(() => {
@@ -330,6 +592,79 @@ export function TableInteractionProvider({
     },
     [environment, keepExpanded, positions.tabular, view]
   )
+
+  const runAction = useCallback(
+    (action: TableAction) => {
+      if (action.type === 'menu') {
+        requestCommand(action)
+        return
+      }
+      if (view.state.readOnly) return
+      const { caret, clamp } = action
+      const lastRow = model.rows.length - 1
+      const lastColumn = model.columns.length - 1
+      const row = clamp ? Math.min(action.row, lastRow) : action.row
+      const column = clamp ? Math.min(action.column, lastColumn) : action.column
+      if (row <= lastRow && column <= lastColumn) {
+        const index = model.getCellIndex(row, column)
+        const source = model.rows[row].cells[index].content.trim()
+        startEditing(row, index, source, source, caret)
+        return
+      }
+      // Moving past the end adds a row or column.
+      if (row > lastRow) {
+        const last = new TableSelection(
+          { row: lastRow, cell: 0 },
+          { row: lastRow, cell: lastColumn }
+        )
+        dispatchCommand(() => insertRow(view, last, positions, true, model))
+      } else {
+        const last = new TableSelection(
+          { row: 0, cell: lastColumn },
+          { row: lastRow, cell: lastColumn }
+        )
+        dispatchCommand(() => insertColumn(view, last, positions, true, model))
+      }
+      wrapperRef.current?.dispatchEvent(
+        new CustomEvent(ACTION_EVENT, {
+          detail: { action, changed: true, attempt: 0 },
+        })
+      )
+    },
+    [dispatchCommand, model, requestCommand, positions, startEditing, view,
+      wrapperRef]
+  )
+
+  // A layout effect, so that a new table is ready as soon as it is rendered.
+  useLayoutEffect(() => {
+    const wrapper = wrapperRef.current
+    if (!wrapper) return
+    const onAction = (event: Event) => {
+      const { action, changed, attempt } = (event as CustomEvent<{
+        action: TableAction
+        changed: boolean
+        attempt: number
+      }>).detail
+      const { from } = environment?.table ?? positions.tabular
+      const isCurrent =
+        !changed ||
+        view.state.sliceDoc(from, from + content.length) === content
+      if (isCurrent) {
+        runAction(action)
+      } else if (attempt < MAX_ACTION_ATTEMPTS) {
+        // A large document is still being parsed.
+        window.setTimeout(() => {
+          wrapper.dispatchEvent(
+            new CustomEvent(ACTION_EVENT, {
+              detail: { action, changed, attempt: attempt + 1 },
+            })
+          )
+        }, ACTION_RETRY_DELAY)
+      }
+    }
+    wrapper.addEventListener(ACTION_EVENT, onAction)
+    return () => wrapper.removeEventListener(ACTION_EVENT, onAction)
+  }, [content, environment, positions.tabular, runAction, view, wrapperRef])
 
   const toggleSelectedCells = useCallback(
     (command: '\\textbf' | '\\textit') => {
@@ -413,7 +748,7 @@ export function TableInteractionProvider({
         } else if (lower === 'z') {
           event.preventDefault(); event.stopPropagation()
           const preserveScrollTop = view.scrollDOM.scrollTop
-          event.shiftKey ? redo(view) : undo(view)
+          view.state.facet(documentHistory)(view, event.shiftKey ? 'redo' : 'undo')
           window.dispatchEvent(
             new CustomEvent('table-mutated', {
               detail: {
@@ -423,7 +758,8 @@ export function TableInteractionProvider({
             })
           )
         } else if (lower === 'y') {
-          event.preventDefault(); event.stopPropagation(); redo(view)
+          event.preventDefault(); event.stopPropagation()
+          view.state.facet(documentHistory)(view, 'redo')
         }
         return
       }
@@ -437,13 +773,21 @@ export function TableInteractionProvider({
         const row = selectionState.to.row
         const index = model.getCellIndex(row, selectionState.to.cell)
         const source = model.rows[row].cells[index].content.trim()
-        if (event.key === 'Enter') startEditing(row, index, source)
-        else if (event.key.length === 1 && !event.altKey && !view.state.readOnly) {
+        // Editing moves focus into the cell, which would receive this key too.
+        if (event.key === 'Enter') {
+          event.preventDefault(); event.stopPropagation()
+          startEditing(row, index, source)
+        } else if (event.key.length === 1 && !event.altKey && !view.state.readOnly) {
+          event.preventDefault(); event.stopPropagation()
           startEditing(row, index, source, event.key)
         }
       }
       if (next) {
         event.preventDefault(); event.stopPropagation(); setSelection(next)
+        const { row, cell } = next.to
+        const position =
+          parsed.cellPositions[row]?.[model.getCellIndex(row, cell)]
+        if (position) reportCursor(position.from)
       }
     }
     const onCopy = (event: ClipboardEvent) => {
@@ -471,7 +815,7 @@ export function TableInteractionProvider({
       const exit = exitOnMouseUp.current
       exitOnMouseUp.current = false
       window.setTimeout(() => {
-        pointer.current = null
+        pointerStart = null
         draggingRef.current = false
         setDragging(false)
         if (exit) {
@@ -494,7 +838,7 @@ export function TableInteractionProvider({
     }
   }, [commitEditing, deleteSelection, editing, environment, model, pasteText,
       positions.tabular, selectedText, selectionState, setSelection,
-      startEditing, toggleSelectedCells, view, wrapperRef])
+      startEditing, toggleSelectedCells, view, wrapperRef, parsed.cellPositions])
 
   useEffect(() => {
     const wrapper = wrapperRef.current
@@ -546,15 +890,12 @@ export function TableInteractionProvider({
       selection: selectionState,
       dragging,
       setSelection,
-      selectRow,
-      selectColumn,
       pointerDown,
       pointerMove,
       pointerUp,
       dispatchCommand,
     }),
-    [selectionState, dragging, setSelection, selectRow, selectColumn,
-      pointerDown, pointerMove, pointerUp, dispatchCommand]
+    [selectionState, dragging, setSelection, pointerDown, pointerMove, pointerUp, dispatchCommand]
   )
   const editingValue = useMemo<EditingContextValue>(
     () => ({
@@ -563,8 +904,16 @@ export function TableInteractionProvider({
       updateDraft,
       commitEditing,
       cancelEditing,
+      blurEditing,
+      leaveCell,
+      requestAction,
+      hasDraft,
+      reportCaret,
+      stepHistory,
     }),
-    [editing, startEditing, updateDraft, commitEditing, cancelEditing]
+    [editing, startEditing, updateDraft, commitEditing, cancelEditing,
+      blurEditing, leaveCell, requestAction, hasDraft, reportCaret,
+      stepHistory]
   )
   return (
     <SelectionContext.Provider value={selectionValue}>

@@ -59,7 +59,8 @@ export function mathContainerAtCursor(state: EditorState): MathContainer | null 
 
 function buildMathTooltip(state: EditorState): Tooltip | null {
   const math = mathContainerAtCursor(state)
-  if (!math?.content) return null
+  // Display math is shown below its source instead.
+  if (!math?.content || math.displayMode) return null
 
   return {
     pos: math.pos,

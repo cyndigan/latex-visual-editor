@@ -1,3 +1,5 @@
+import type { ReferenceKind, ReferencePreview } from './references'
+
 export type WorkspaceMetadata = {
   labels: string[]
   citationKeys: string[]
@@ -73,6 +75,9 @@ export type HostToWebviewMessage =
         | 'removeManualFoldingRanges'
         | 'syncState'
         | 'revealSelection'
+        | 'tableAction'
+      /** The table menu item that was picked. */
+      action?: string
       requestId?: string
       selection?: { anchor: number; head: number }
     }
@@ -86,6 +91,11 @@ export type HostToWebviewMessage =
       error?: string
     }
   | { type: 'resourcesChanged'; paths: string[] }
+  | {
+      type: 'referenceDescribed'
+      requestId: string
+      preview: ReferencePreview | null
+    }
   | {
       type: 'imageInserted'
       requestId: string
@@ -126,6 +136,13 @@ export type WebviewToHostMessage =
     }
   | { type: 'undo' | 'redo' }
   | { type: 'resolveResource'; requestId: string; path: string }
+  | {
+      type: 'describeReference'
+      requestId: string
+      kind: ReferenceKind
+      key: string
+    }
+  | { type: 'openReference'; kind: ReferenceKind; key: string }
   | {
       type: 'insertImage'
       requestId: string

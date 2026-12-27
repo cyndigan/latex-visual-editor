@@ -1,5 +1,4 @@
 import { Row } from './row'
-import { ColumnSelector } from './selectors'
 import { useTableContext } from './contexts/table-context'
 import { useTableSelection } from './contexts/selection-context'
 import { useTableUI } from './contexts/ui-context'
@@ -11,11 +10,13 @@ export function Table() {
   const { setDialog } = useTableUI()
   const model = parsed.table
   return (
-    <table className="latex-visual-table table-generator-table" tabIndex={-1}>
-      <thead>
-        {model.columns.some(column => column.size) && (
+    <table
+      className="latex-visual-table table-generator-table"
+      tabIndex={-1}
+    >
+      {model.columns.some(column => column.size) && (
+        <thead>
           <tr className="table-generator-column-widths-row">
-            <td />
             {model.columns.map((column, index) => (
               <td key={index}>
                 {column.size && (
@@ -40,14 +41,8 @@ export function Table() {
               </td>
             ))}
           </tr>
-        )}
-        <tr>
-          <td />
-          {model.columns.map((_, index) => (
-            <ColumnSelector key={index} column={index} />
-          ))}
-        </tr>
-      </thead>
+        </thead>
+      )}
       <tbody>
         {model.rows.map((row, index) => (
           <Row key={index} row={row} rowIndex={index} />

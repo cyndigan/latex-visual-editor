@@ -8,6 +8,11 @@ import type {
   WebviewToHostMessage,
 } from '../shared/messages'
 import {
+  describeReference,
+  findReferenceTarget,
+  type ReferenceKind,
+} from '../shared/references'
+import {
   getActiveVisualEditor,
   getActiveVisualEditorDocument,
   setActiveVisualEditor,
@@ -219,6 +224,28 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
           case 'resolveResource':
             await this.resolveResource(panel.webview, imageFiles, message)
             break
+          case 'describeReference': {
+            const found = await findReference(
+              metadataIndex,
+              message.kind,
+              message.key
+            )
+            await post({
+              type: 'referenceDescribed',
+              requestId: message.requestId,
+              preview:
+                found &&
+                describeReference(
+                  found.document.getText(),
+                  message.kind,
+                  found.target
+                ),
+            })
+            break
+          }
+          case 'openReference':
+            await this.openReference(metadataIndex, message.kind, message.key)
+            break
           case 'insertImage':
             await this.insertImage(panel.webview, imageFiles, message)
             break
@@ -305,6 +332,44 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
       selection: mapSelectionToWebview(document.getText(), selection),
     } satisfies HostToWebviewMessage)
     return true
+  }
+
+  /** Opens the file that defines a label or citation at its definition. */
+  private async openReference(
+    index: WorkspaceMetadataIndex,
+    kind: ReferenceKind,
+    key: string
+  ): Promise<void> {
+    const found = await findReference(index, kind, key)
+    if (!found) {
+      void vscode.window.showInformationMessage(
+        `Could not find the ${kind} "${key}" in this workspace.`
+      )
+      return
+    }
+    const { document, target } = found
+    const { uri } = document
+    if (!uri.path.toLowerCase().endsWith('.tex')) {
+      const position = document.positionAt(target.from)
+      await vscode.window.showTextDocument(document, {
+        selection: new vscode.Range(position, position),
+      })
+      return
+    }
+
+    const selection = { anchor: target.from, head: target.from }
+    if (await this.revealSelection(uri, selection)) return
+    storeEditorSelection(uri, selection)
+    await storeViewState(this.context, uri, {
+      anchor: target.from,
+      source: 'source',
+    })
+    this.markSourceEditorSwitch(uri)
+    await vscode.commands.executeCommand(
+      'vscode.openWith',
+      uri,
+      VISUAL_EDITOR_VIEW_TYPE
+    )
   }
 
   /** Flushes selection and viewport state from the active webview. */
@@ -543,6 +608,23 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`
+  }
+}
+
+async function findReference(
+  index: WorkspaceMetadataIndex,
+  kind: ReferenceKind,
+  key: string
+) {
+  const uri = index.findReference(kind, key)
+  if (!uri) return null
+  try {
+    // Includes unsaved changes.
+    const document = await vscode.workspace.openTextDocument(uri)
+    const target = findReferenceTarget(document.getText(), kind, key)
+    return target && { document, target }
+  } catch {
+    return null
   }
 }
 

@@ -27,12 +27,12 @@ export const skipPreambleWithCursor = (
         .map(item => item(view))
 
       for (const [index, range] of selection.ranges.entries()) {
-        const anchor = skipAtomicRanges(
-          view.state,
-          atomicRangeSets,
-          range.anchor
-        )
-        const head = skipAtomicRanges(view.state, atomicRangeSets, range.head)
+        // A restored cursor at the edge of hidden text, such as the end of a
+        // heading, is already where it belongs. Only move one from inside it.
+        const skip = (pos: number) =>
+          skipAtomicRanges(view.state, atomicRangeSets, pos, !force)
+        const anchor = skip(range.anchor)
+        const head = skip(range.head)
 
         if (anchor !== range.anchor || head !== range.head) {
           selection = selection.replaceRange(
@@ -55,7 +55,8 @@ export const skipPreambleWithCursor = (
 
     const escapeFromPreamble = () => {
       const preamble = view.state.field(field, false)?.preamble
-      if (preamble) {
+      // A document fragment, such as a table cell, has no preamble to skip.
+      if (preamble && preamble.to > 0) {
         escapeFromAtomicRanges(
           EditorSelection.create([EditorSelection.cursor(preamble.to + 1)]),
           true
@@ -97,18 +98,19 @@ export const skipPreambleWithCursor = (
     }
   })
 
-const skipAtomicRanges = (
+export const skipAtomicRanges = (
   state: EditorState,
   rangeSets: RangeSet<any>[],
-  pos: number
+  pos: number,
+  insideOnly = false
 ) => {
   let oldPos
   do {
     oldPos = pos
 
     for (const rangeSet of rangeSets) {
-      rangeSet.between(pos, pos, (_from, to) => {
-        if (to > pos) {
+      rangeSet.between(pos, pos, (from, to) => {
+        if (to > pos && (!insideOnly || from < pos)) {
           pos = to
         }
       })

@@ -35,6 +35,9 @@ await writeFile(
     'extensions.autoCheckUpdates': false,
     'extensions.autoUpdate': false,
     'latexVisualEditor.useOverleafKeybindings': true,
+    // A native menu cannot be driven by Playwright.
+    'window.menuStyle': 'custom',
+    'window.titleBarStyle': 'custom',
   })
 )
 await writeFile(
@@ -144,60 +147,15 @@ try {
   const mathCell = cells.nth(1)
   await mathCell.locator('mjx-container').waitFor({ timeout: 10_000 })
   await mathCell.click()
-  await mathCell.locator('textarea').press('Escape')
+  await mathCell.locator('.cm-content').press('Escape')
   await mathCell.locator('mjx-container').waitFor({ timeout: 10_000 })
 
   await cells.first().click()
-  await frame
-    .locator('.table-generator-floating-toolbar')
-    .waitFor({ state: 'visible', timeout: 5_000 })
-  const toolbarIcons = frame.locator(
-    '.table-generator-floating-toolbar .material-symbols'
-  )
-  await toolbarIcons.first().waitFor({ state: 'visible', timeout: 5_000 })
-  const iconRendering = await toolbarIcons.evaluateAll(elements => ({
-    fontLoaded: document.fonts.check('20px "Material Symbols Rounded"'),
-    fontFamilies: elements.map(
-      element => getComputedStyle(element).fontFamily
-    ),
-    widths: elements.map(element => element.getBoundingClientRect().width),
-  }))
-  if (
-    !iconRendering.fontLoaded ||
-    iconRendering.fontFamilies.some(
-      family => !family.includes('Material Symbols Rounded')
-    ) ||
-    iconRendering.widths.some(width => width > 32)
-  ) {
-    throw new Error(
-      `Table toolbar Material Symbols did not render correctly: ${JSON.stringify(iconRendering)}`
-    )
-  }
+  await openTableMenu(window, cells.first())
   if (process.env.TABLE_HANDLING_SCREENSHOT) {
-    await frame.locator('.table-generator-floating-toolbar').screenshot({
-      path: process.env.TABLE_HANDLING_SCREENSHOT,
-    })
+    await window.screenshot({ path: process.env.TABLE_HANDLING_SCREENSHOT })
   }
-  await cells.first().locator('textarea').press('Escape')
-  if ((await frame.locator('#table-generator-show-help').count()) !== 0) {
-    throw new Error('Table toolbar still contains the removed Help button')
-  }
-  await frame.locator('#table-generator-caption-dropdown').click()
-  const captionAboveOption = frame.locator('#table-generator-caption-above')
-  const captionOptionReceivesPointer = await captionAboveOption.evaluate(
-    element => {
-      const rect = element.getBoundingClientRect()
-      const hit = document.elementFromPoint(
-        rect.left + rect.width / 2,
-        rect.top + rect.height / 2
-      )
-      return hit !== null && element.contains(hit)
-    }
-  )
-  if (!captionOptionReceivesPointer) {
-    throw new Error('Table menu item is clipped or blocked from pointer input')
-  }
-  await captionAboveOption.click()
+  await pickMenuItem(window, 'Caption', 'Caption Above')
   await frame.locator('.table-generator-table').waitFor({
     state: 'visible',
     timeout: 10_000,
@@ -209,10 +167,8 @@ try {
   const cellsAfterCaptionMove = tableAfterCaptionMove.locator(
     'tbody .table-generator-cell'
   )
-  await cellsAfterCaptionMove.first().click()
-  await cellsAfterCaptionMove.first().locator('textarea').press('Escape')
-  await frame.locator('#table-generator-caption-dropdown').click()
-  await frame.locator('#table-generator-caption-below').click()
+  await openTableMenu(window, cellsAfterCaptionMove.first())
+  await pickMenuItem(window, 'Caption', 'Caption Below')
   await frame.locator('.table-generator-table').waitFor({
     state: 'visible',
     timeout: 10_000,
@@ -237,9 +193,9 @@ try {
   }
   await window.keyboard.press('Escape')
 
-  await frame.locator('[data-column-selector="0"]').click({ force: true })
-  await frame.locator('#format_text_wrap').click()
-  await frame.locator('#table-generator-wrap-text').click()
+  const firstColumn = cells.first()
+  await openTableMenu(window, firstColumn)
+  await pickMenuItem(window, 'Column Width', 'Fixed Width (Wrap Text)...')
   const widthDialog = frame.locator('.table-generator-width-modal')
   await widthDialog.waitFor({ state: 'visible', timeout: 5_000 })
   await widthDialog.locator('button', { hasText: 'Cancel' }).click()
@@ -251,12 +207,8 @@ try {
   if (scrollTopBeforeAction < 100) {
     throw new Error('Table scroll regression test did not reach a scrolled view')
   }
-  await frame
-    .locator('#table-generator-add-dropdown')
-    .click({ force: true })
-  await frame
-    .locator('#table-generator-insert-column-right')
-    .click({ force: true })
+  await openTableMenu(window, firstColumn)
+  await pickMenuItem(window, 'Insert Column Right')
 
   try {
     await table.waitFor({ state: 'visible', timeout: 10_000 })
@@ -300,8 +252,9 @@ try {
   await waitForSourceText(fixture, '\\begin{tabular}{lc}', 15_000)
 
   const sourceBeforeColumnDelete = await readFile(fixture, 'utf8')
-  await frame.locator('[data-column-selector="1"]').click({ force: true })
-  await frame.locator('[data-column-selector="1"]').press('Delete')
+  // Drag down the second column to select all of it.
+  await selectRange(updatedCells.nth(1), updatedCells.nth(3))
+  await window.keyboard.press('Delete')
   const scrollTopBeforeUndo = await frame
     .locator('.cm-scroller')
     .evaluate(element => element.scrollTop)
@@ -348,7 +301,7 @@ try {
   }
 
   console.log(
-    'Table math restoration, responsive toolbar buttons/dialogs, generator grid, caption, Ctrl+C, structural Delete and undo, menu insertion, expansion, and scroll preservation passed.'
+    'Table math restoration, context menu/dialogs, generator grid, caption, Ctrl+C, structural Delete and undo, menu insertion, expansion, and scroll preservation passed.'
   )
 } finally {
   await browser.close()
@@ -362,6 +315,36 @@ async function waitForWindow(browserInstance) {
     await new Promise(resolve => setTimeout(resolve, 500))
   }
   throw new Error(`VS Code did not create a workbench page: ${codeErrors}`)
+}
+
+/** VS Code's own context menu, which is outside the webview. */
+async function openTableMenu(window, target) {
+  await target.click({ button: 'right' })
+  await window
+    .getByRole('menuitem', { name: 'Delete Table' })
+    .waitFor({ state: 'visible', timeout: 5_000 })
+}
+
+async function pickMenuItem(window, name, submenuName) {
+  // VS Code ignores a click that comes right after a menu opens.
+  const click = async item => {
+    await item.hover()
+    await window.waitForTimeout(400)
+    await item.click()
+    await item.waitFor({ state: 'hidden', timeout: 5_000 })
+  }
+  let item = window.getByRole('menuitem', { name, exact: true })
+  if (submenuName) {
+    await item.hover()
+    item = window.getByRole('menuitem', { name: submenuName, exact: true })
+  }
+  await click(item)
+}
+
+async function selectRange(first, last) {
+  await first.dispatchEvent('mousedown', { bubbles: true, button: 0 })
+  await last.dispatchEvent('mousemove', { bubbles: true, buttons: 1 })
+  await last.dispatchEvent('mouseup', { bubbles: true, button: 0 })
 }
 
 async function selectCell(cell) {

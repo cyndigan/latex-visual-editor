@@ -179,6 +179,11 @@ body {
   position: relative;
 }
 
+.latex-visual-table.latex-visual-lines td {
+  min-width: 0;
+  padding: 0;
+}
+
 .table-generator-cell-render {
   min-height: 1.5em;
   white-space: pre-wrap;
@@ -214,22 +219,12 @@ body {
   line-height: inherit;
 }
 
+/* Outweigh the page margins that the visual theme gives every editor. */
+.table-generator-cell-input .cm-editor .cm-content.cm-content { padding: 0; }
 .table-generator-cell-input .cm-scroller { overflow: hidden; }
 .table-generator-cell-input .cm-line { padding: 0; }
+.table-generator-cell-input .cm-editor.cm-editor { outline: none; }
 
-
-.table-generator-menu-caret {
-  margin-left: 4px;
-  font-size: 11px;
-}
-
-.table-generator-toolbar-dropdown-popover {
-  position: absolute;
-  z-index: 154;
-  border: 1px solid var(--table-generator-toolbar-dropdown-border-color);
-  border-radius: 4px;
-  box-shadow: 0 3px 10px var(--table-generator-toolbar-shadow-color);
-}
 
 .table-generator-dialog-backdrop {
   position: fixed;
@@ -239,6 +234,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 24px;
+  cursor: default;
   color: var(--vscode-editorWidget-foreground);
   background: rgb(0 0 0 / 35%);
   font-family: var(--vscode-font-family);

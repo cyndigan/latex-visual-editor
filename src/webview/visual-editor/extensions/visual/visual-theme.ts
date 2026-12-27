@@ -55,6 +55,7 @@ const mainVisualTheme = EditorView.theme({
       '0 max(calc((var(--content-width) - 95ch) / 2), calc(var(--content-width) * 0.08))', // max 95 characters per line
     fontFamily: 'var(--visual-font-family)',
     fontSize: 'var(--visual-font-size)',
+    cursor: 'text', // rendered widgets should feel like part of the text
   },
   '.cm-cursor-primary.cm-cursor-primary': {
     fontFamily: 'var(--visual-font-family)',
@@ -103,10 +104,33 @@ const mainVisualTheme = EditorView.theme({
   },
   '.ol-cm-title': {
     fontSize: '1.7em',
-    cursor: 'pointer',
     padding: '0.5em',
     lineHeight: 'calc(var(--line-height) * 5/6)',
     textWrap: 'balance',
+  },
+  // The editor of a title or author looks like the text that it replaces.
+  '.ol-cm-field-editor': {
+    cursor: 'text',
+    '& .cm-editor': {
+      background: 'transparent',
+      outline: 'none',
+      fontSize: 'inherit',
+      height: 'auto',
+    },
+    '& .cm-scroller': {
+      overflow: 'visible',
+      fontFamily: 'inherit',
+      fontSize: 'inherit',
+      lineHeight: 'inherit',
+    },
+    '& .cm-editor .cm-content.cm-content': {
+      padding: '0',
+      minWidth: '150px',
+      fontFamily: 'inherit',
+      fontSize: 'inherit',
+      lineHeight: 'inherit',
+    },
+    '& .cm-editor .cm-line.cm-line': { padding: '0', lineHeight: 'inherit' },
   },
   '.ol-cm-authors': {
     display: 'flex',
@@ -115,9 +139,46 @@ const mainVisualTheme = EditorView.theme({
     flexWrap: 'wrap',
   },
   '.ol-cm-author': {
-    cursor: 'pointer',
     display: 'inline-block',
     minWidth: '150px',
+  },
+  '.ol-cm-toc': {
+    padding: '0.5em 0 1em',
+    cursor: 'default',
+    fontFamily: 'var(--vscode-font-family, sans-serif)',
+  },
+  '.ol-cm-toc-card': {
+    border: '1px solid var(--vscode-panel-border, rgba(125, 125, 125, 0.3))',
+    borderRadius: '8px',
+    padding: '1em 1.5em 1.5em',
+  },
+  '.ol-cm-toc-heading': {
+    fontSize: '1.4em',
+    fontWeight: 700,
+    paddingBottom: '0.5em',
+  },
+  '.ol-cm-toc-entry': {
+    display: 'flex',
+    alignItems: 'baseline',
+    width: '100%',
+    boxSizing: 'border-box',
+    padding: '0.2em 0.25em',
+    border: 'none',
+    borderRadius: '4px',
+    background: 'none',
+    color: 'inherit',
+    font: 'inherit',
+    textAlign: 'left',
+    cursor: 'pointer',
+    '&:hover': {
+      backgroundColor: 'rgba(125, 125, 125, 0.12)',
+    },
+  },
+  '.ol-cm-toc-number': {
+    flex: '0 0 auto',
+    minWidth: '5em',
+    paddingRight: '0.5em',
+    opacity: 0.6,
   },
   '.ol-cm-icon-brace': {
     filter: 'grayscale(1)',
@@ -473,10 +534,18 @@ const mainVisualTheme = EditorView.theme({
   },
   '.ol-cm-preamble-expand-icon': {
     width: '32px',
-    lineHeight: '32px',
-    textAlign: 'center',
+    height: '32px',
+    fontSize: '0', // the chevron is drawn, as text characters sit too low
     transition: '0.2s ease-out',
     opacity: '0.5',
+    '&::after': {
+      content: '""',
+      width: '7px',
+      height: '7px',
+      borderRight: '1.5px solid currentColor',
+      borderBottom: '1.5px solid currentColor',
+      transform: 'translateY(-25%) rotate(45deg)',
+    },
     '.ol-cm-preamble-widget:hover &': {
       opacity: '1',
     },

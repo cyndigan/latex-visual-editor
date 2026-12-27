@@ -1,6 +1,7 @@
 import { EditorState } from '@codemirror/state'
 import { SyntaxNode } from '@lezer/common'
 import { COMMAND_SUBSTITUTIONS } from '../visual-widgets/character'
+import { recordSourceOffset } from './source-position'
 
 type Markup = {
   elementType: keyof HTMLElementTagNameMap
@@ -53,15 +54,20 @@ const markupMap = new Map<string, Markup>([
  * @param node The syntax node containing the text to be typeset
  * @param element The DOM element to typeset into
  * @param getText The editor state where `node` is from or a custom function
+ * @param base The source offset of `node`, for finding clicked positions
  */
 export function typesetNodeIntoElement(
   node: SyntaxNode,
   element: HTMLElement,
-  getText: EditorState | ((from: number, to: number) => string)
+  getText: EditorState | ((from: number, to: number) => string),
+  base = 0
 ) {
   if (getText instanceof EditorState) {
     getText = getText.sliceDoc.bind(getText)
   }
+
+  const toSource = (position: number) => position - origin + base
+  const origin = node.from
 
   // If we're a TextArgument node, we should skip the braces
   const argument = node.getChild('LongArg')
@@ -77,6 +83,17 @@ export function typesetNodeIntoElement(
 
   let from = node.from
 
+  const textNode = (from: number, to: number, symbol?: string) => {
+    const result = document.createTextNode(symbol ?? getText(from, to))
+    // MathJax may shorten ordinary text later, so only symbols need an end.
+    recordSourceOffset(
+      result,
+      toSource(from),
+      symbol === undefined ? undefined : toSource(to)
+    )
+    return result
+  }
+
   const addMarkup = (markup: Markup, childNode: SyntaxNode) => {
     const element = document.createElement(markup.elementType) as HTMLElement
     if (markup.className) {
@@ -84,6 +101,7 @@ export function typesetNodeIntoElement(
     }
     pushAncestor(element)
     from = chooseFrom(childNode)
+    recordSourceOffset(element, toSource(from))
   }
 
   node.cursor().iterate(
@@ -91,9 +109,7 @@ export function typesetNodeIntoElement(
       const childNode = childNodeRef.node
 
       if (from < childNode.from) {
-        ancestor().append(
-          document.createTextNode(getText(from, childNode.from))
-        )
+        ancestor().append(textNode(from, childNode.from))
         from = childNode.from
       }
 
@@ -112,9 +128,7 @@ export function typesetNodeIntoElement(
           icon.classList.add('ol-cm-brace', 'ol-cm-icon-brace')
           icon.textContent = '📖'
           ancestor().append(icon)
-          ancestor().append(
-            document.createTextNode(getText(openBrace.to, closeBrace.from))
-          )
+          ancestor().append(textNode(openBrace.to, closeBrace.from))
           from = childNode.to
           return false
         }
@@ -142,9 +156,15 @@ export function typesetNodeIntoElement(
           return false
         }
 
+        if (commandName === '\\newline') {
+          ancestor().append(document.createElement('br'))
+          from = childNode.to
+          return false
+        }
+
         const symbol = COMMAND_SUBSTITUTIONS.get(commandName)
         if (symbol) {
-          ancestor().append(document.createTextNode(symbol))
+          ancestor().append(textNode(childNode.from, childNode.to, symbol))
           from = childNode.to
           return false
         }
@@ -169,7 +189,7 @@ export function typesetNodeIntoElement(
   )
 
   if (from < node.to) {
-    ancestor().append(document.createTextNode(getText(from, node.to)))
+    ancestor().append(textNode(from, node.to))
   }
 
   return element

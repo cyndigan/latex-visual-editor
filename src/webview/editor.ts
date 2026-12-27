@@ -18,15 +18,11 @@ import {
   EditorSelection,
   EditorState,
   type EditorStateConfig,
-  StateEffect,
   type StateCommand,
-  StateField,
   Transaction,
 } from '@codemirror/state'
 import {
   type Command,
-  Decoration,
-  type DecorationSet,
   EditorView,
   type KeyBinding,
   keymap,
@@ -45,6 +41,7 @@ import type {
 } from '../shared/messages'
 import { DocumentSync } from './documentSync'
 import { createStateWithHistory, matchingHistory, saveHistory } from './savedHistory'
+import type { ReferencePreview } from '../shared/references'
 import type { PreviewPath } from './adapters/previewPath'
 import { LaTeXLanguage } from './visual-editor/languages/latex/latex-language'
 import {
@@ -66,12 +63,22 @@ import {
   atomicDecorations,
   refreshAtomicDecorations,
 } from './visual-editor/extensions/visual/atomic-decorations'
+import { flashLine, lineFlash } from './visual-editor/extensions/line-flash'
 import { highlightCurrentLineNumber } from './visual-editor/extensions/visual/current-line-number'
 import { listItemMarker } from './visual-editor/extensions/visual/list-item-marker'
 import { markDecorations } from './visual-editor/extensions/visual/mark-decorations'
 import { visualLineNumbers } from './visual-editor/extensions/visual/line-numbers'
 import { pasteHtml } from './visual-editor/extensions/visual/paste-html'
 import { mousedown } from './visual-editor/extensions/visual/selection'
+import {
+  mapCursor,
+  restoreCursor,
+} from './visual-editor/utils/cursor-location'
+import {
+  generateTable,
+  validateParsedTable,
+} from './visual-editor/components/table-generator/utils'
+import type { SyntaxNode } from '@lezer/common'
 import { tableGeneratorTheme } from './visual-editor/extensions/visual/table-generator'
 import {
   visualHighlightStyle,
@@ -87,7 +94,12 @@ import { findCurrentSectionHeadingLevel } from './visual-editor/extensions/toolb
 import { ancestorListType } from './visual-editor/extensions/toolbar/lists'
 import { withinFormattingCommand } from './visual-editor/utils/tree-operations/formatting'
 import { bracketMatching } from './visual-editor/extensions/bracket-matching'
+import {
+  documentHistory,
+  type HistoryStep,
+} from './visual-editor/components/table-generator/document-history'
 import { mathPreview } from './visual-editor/extensions/math-preview'
+import { referenceLinks } from './visual-editor/extensions/reference-links'
 import { autoPair } from './visual-editor/extensions/auto-pair'
 import {
   editorTheme,
@@ -120,6 +132,10 @@ declare const acquireVsCodeApi: () => VsCodeApi
 const vscode = acquireVsCodeApi()
 const resourceCache = new Map<string, PreviewPath | null>()
 const pendingResources = new Map<string, string>()
+const pendingReferences = new Map<
+  string,
+  (preview: ReferencePreview | null) => void
+>()
 const pendingImages = new Map<string, (path: string) => void>()
 
 let view: EditorView | undefined
@@ -146,33 +162,6 @@ let metadata: WorkspaceMetadata = {
 }
 let useOverleafKeybindings = true
 let syntaxColors: Record<string, string> = {}
-// Match LaTeX Workshop's reverse-SyncTeX editor decoration lifetime.
-const reverseSyncHighlightDuration = 500
-const setReverseSyncHighlight = StateEffect.define<{
-  from: number
-  to: number
-}>()
-const clearReverseSyncHighlight = StateEffect.define<void>()
-const reverseSyncHighlight = StateField.define<DecorationSet>({
-  create: () => Decoration.none,
-  update(value, transaction) {
-    let decorations = value.map(transaction.changes)
-    for (const effect of transaction.effects) {
-      if (effect.is(setReverseSyncHighlight)) {
-        decorations = Decoration.set([
-          Decoration.mark({
-            class: 'cm-reverse-synctex-highlight',
-          }).range(effect.value.from, effect.value.to),
-        ])
-      } else if (effect.is(clearReverseSyncHighlight)) {
-        decorations = Decoration.none
-      }
-    }
-    return decorations
-  },
-  provide: field => EditorView.decorations.from(field),
-})
-let reverseSyncHighlightTimeout: number | undefined
 let lastTableMutationRange: { from: number; to: number } | undefined
 let tableFormattingState: { bold: boolean; italic: boolean } | undefined
 
@@ -209,6 +198,15 @@ window.addEventListener('table-formatting-changed', event => {
   setToolbarToggle('bold', formatting.bold)
   setToolbarToggle('italic', formatting.italic)
 })
+/** The cursor in the source, also while it is inside a table or title. */
+let cursor = { anchor: 0, head: 0 }
+
+window.addEventListener('nested-cursor', event => {
+  const position = (event as CustomEvent<number>).detail
+  cursor = { anchor: position, head: position }
+  sendSelection(cursor)
+})
+
 window.addEventListener('table-mutated', event => {
   const {
     preserveScrollTop,
@@ -312,6 +310,10 @@ window.addEventListener('message', event => {
       // Keep showing the current preview until the new one is available.
       message.paths.forEach(requestResource)
       break
+    case 'referenceDescribed':
+      pendingReferences.get(message.requestId)?.(message.preview)
+      pendingReferences.delete(message.requestId)
+      break
     case 'imageInserted': {
       const resolve = pendingImages.get(message.requestId)
       if (!resolve) break
@@ -327,14 +329,17 @@ window.addEventListener('message', event => {
       if (message.command === 'insertFigure') openImagePicker()
       else if (message.command === 'insertTable') insertTable(3, 3)
       else if (view && runFoldingCommand(message.command, view)) break
-      else if (message.command === 'syncState' && view && message.requestId) {
+      else if (message.command === 'tableAction') {
+        window.dispatchEvent(
+          new CustomEvent('table-menu-command', { detail: message.action })
+        )
+      } else if (message.command === 'syncState' && view && message.requestId) {
+        // Text being typed in a cell belongs to the document.
+        window.dispatchEvent(new CustomEvent('commit-cell-edit'))
         vscode.postMessage({
           type: 'stateSnapshot',
           requestId: message.requestId,
-          selection: {
-            anchor: view.state.selection.main.anchor,
-            head: view.state.selection.main.head,
-          },
+          selection: cursor,
           viewState: measureViewState(view),
         })
       } else if (
@@ -353,6 +358,22 @@ const documentUndoKeymap: KeyBinding[] = [
   { key: 'Mod-y', run: withDocumentHistory(redo, 'redo') },
   { key: 'Mod-Shift-z', run: withDocumentHistory(redo, 'redo') },
 ]
+
+/** Undoes or redoes a document change on behalf of a table. */
+function stepDocumentHistory(editor: EditorView, step: HistoryStep) {
+  const command = step === 'undo' ? undo : redo
+  withDocumentHistory(command, step)(editor)
+}
+
+// Removing the focused element, such as part of a table, leaves no focus.
+window.addEventListener('keydown', event => {
+  if (!view || event.defaultPrevented || event.target !== document.body) return
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+  const key = event.key.toLowerCase()
+  if (key !== 'z' && key !== 'y') return
+  event.preventDefault()
+  stepDocumentHistory(view, key === 'y' || event.shiftKey ? 'redo' : 'undo')
+})
 
 function runFoldingCommand(command: string, editor: EditorView): boolean {
   const directCommands: Record<string, (view: EditorView) => boolean> = {
@@ -407,11 +428,12 @@ function createEditor(
       LaTeXLanguage,
       EditorState.phrases.of(phrases),
       history({ newGroupDelay: 250 }),
+      documentHistory.of(stepDocumentHistory),
       EditorView.lineWrapping,
       visualLineNumbers,
       foldGutter({ openText: '▾', closedText: '▸' }),
       highlightCurrentLineNumber,
-      reverseSyncHighlight,
+      lineFlash,
       EditorView.contentAttributes.of({ 'aria-label': 'Visual Editor editing' }),
       keymap.of([
         ...documentUndoKeymap,
@@ -431,6 +453,23 @@ function createEditor(
       autoPair,
       bracketMatching(),
       mathPreview,
+      referenceLinks({
+        describe: (kind, key) =>
+          new Promise(resolve => {
+            const requestId = requestIdFor('reference')
+            pendingReferences.set(requestId, resolve)
+            vscode.postMessage({
+              type: 'describeReference',
+              requestId,
+              kind,
+              key,
+            })
+          }),
+        open: (kind, key) =>
+          vscode.postMessage({ type: 'openReference', kind, key }),
+        reveal: position =>
+          revealReverseSyncSelection({ anchor: position, head: position }),
+      }),
       visualHighlightStyle,
       themeClassHighlighter,
       visualTheme,
@@ -470,8 +509,22 @@ function createEditor(
             )
           })
         }
-        if (update.selectionSet) {
-          sendSelection(update.state.selection.main)
+        if (update.docChanged) {
+          cursor = {
+            anchor: mapCursor(update.changes, cursor.anchor),
+            head: mapCursor(update.changes, cursor.head),
+          }
+        }
+        // Only the user's own moves, not those made to redraw or tidy up.
+        const byUser = update.transactions.some(
+          tr =>
+            tr.selection &&
+            (tr.docChanged || tr.annotation(Transaction.userEvent))
+        )
+        if (byUser) {
+          const { anchor, head } = update.state.selection.main
+          cursor = { anchor, head }
+          sendSelection(cursor)
         }
         if (update.viewportChanged || update.geometryChanged) {
           scheduleViewState()
@@ -493,22 +546,69 @@ function createEditor(
   updateToolbarState()
   installImageDrop()
   window.addEventListener('figure-modal:open-modal', editSelectedFigure)
-  sendSelection(view.state.selection.main)
+  cursor = { anchor, head }
+  sendSelection(cursor)
+  // Shows the caret inside a table or title once the layout is in place.
+  const showCursor = () => {
+    if (!view) return
+    // A table is shown as source while the selection is in it.
+    const table = tableWithCellAt(view.state, cursor.head)
+    view.dispatch({
+      selection:
+        table === null
+          ? undefined
+          : EditorSelection.cursor(Math.max(0, table - 1)),
+      effects: EditorView.scrollIntoView(cursor.head),
+    })
+    requestAnimationFrame(() => restoreCursor(cursor.head))
+  }
+  if (!viewState) requestAnimationFrame(showCursor)
   if (viewState) {
     restoringViewState = true
     requestAnimationFrame(() => {
       if (viewState.source === 'visual') {
         document.querySelector('#editor')?.classList.add('restoring-view')
-        restoreVisualReopen(viewState.anchor, viewState.visualScrollTop)
+        restoreVisualReopen(
+          viewState.anchor,
+          viewState.visualScrollTop,
+          showCursor
+        )
       } else {
         centerVisualAnchor(viewState.anchor, () => {
           restoringViewState = false
-          sendViewState()
+          // The layout cannot be read until this update is over.
+          requestAnimationFrame(() => {
+            sendViewState()
+            showCursor()
+          })
         })
       }
     })
   }
   if (focusEditor) view.focus()
+}
+
+/** Where the table starts that has a cell at the position, if there is one. */
+function tableWithCellAt(state: EditorState, position: number): number | null {
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(position, -1)
+  while (node && !node.type.is('TabularEnvironment')) node = node.parent
+  if (!node) return null
+  try {
+    const parsed = generateTable(node, state)
+    const inCell = parsed.cellPositions
+      .flat()
+      .some(cell => position >= cell.from && position <= cell.to)
+    if (!inCell || !validateParsedTable(parsed)) {
+      return null
+    }
+  } catch {
+    return null
+  }
+  let start = node.from
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.type.is('TableEnvironment')) start = parent.from
+  }
+  return start
 }
 
 function revealReverseSyncSelection(selection: {
@@ -519,28 +619,20 @@ function revealReverseSyncSelection(selection: {
   const documentLength = view.state.doc.length
   const anchor = Math.min(Math.max(0, selection.anchor), documentLength)
   const head = Math.min(Math.max(0, selection.head), documentLength)
-  const line = view.state.doc.lineAt(head)
   view.dispatch({
     selection: EditorSelection.single(anchor, head),
-    effects: [
-      EditorView.scrollIntoView(head, { y: 'center' }),
-      setReverseSyncHighlight.of({
-        from: line.from,
-        to: Math.max(line.from, line.to),
-      }),
-    ],
+    effects: EditorView.scrollIntoView(head, { y: 'center' }),
+    userEvent: 'select',
   })
   view.focus()
-  if (reverseSyncHighlightTimeout !== undefined) {
-    window.clearTimeout(reverseSyncHighlightTimeout)
-  }
-  reverseSyncHighlightTimeout = window.setTimeout(() => {
-    view?.dispatch({ effects: clearReverseSyncHighlight.of(undefined) })
-    reverseSyncHighlightTimeout = undefined
-  }, reverseSyncHighlightDuration)
+  flashLine(view, head)
 }
 
-function restoreVisualReopen(anchor: number, scrollTop?: number): void {
+function restoreVisualReopen(
+  anchor: number,
+  scrollTop?: number,
+  done?: () => void
+): void {
   waitForStableLayout(() => {
     if (view && scrollTop !== undefined) {
       view.scrollDOM.scrollTop = Math.min(
@@ -552,6 +644,7 @@ function restoreVisualReopen(anchor: number, scrollTop?: number): void {
       restoringViewState = false
       document.querySelector('#editor')?.classList.remove('restoring-view')
       sendViewState()
+      done?.()
     }))
   })
 }
@@ -1366,7 +1459,6 @@ function requestIdFor(prefix: string): string {
 
 const phrases: Record<string, string> = {
   expand: 'Expand',
-  learn_more: 'Learn more',
   hide_document_preamble: 'Hide document preamble',
   show_document_preamble: 'Show document preamble',
   end_of_document: 'End of document',

@@ -11,6 +11,8 @@ export type TableEnvironmentData = {
 }
 
 export type TableContextValue = {
+  /** The element of the widget, which outlives its components. */
+  host: HTMLElement
   view: EditorView
   parsed: ParsedTableData
   positions: TablePositions
@@ -18,6 +20,8 @@ export type TableContextValue = {
   tabularNode: SyntaxNode
   tableNode: SyntaxNode | null
   directTableChild: boolean
+  /** The source of the table environment, or else of the tabular. */
+  content: string
 }
 
 const TableContext = createContext<TableContextValue | null>(null)

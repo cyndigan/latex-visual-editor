@@ -89,6 +89,8 @@ import {
 } from '../../utils/tree-operations/math'
 import { lineContainsOnlyNode } from './utils/line'
 import { lstInputListingArgument } from './utils/lstinputlisting'
+import { TableOfContentsWidget } from './visual-widgets/table-of-contents'
+import { getTocEntries } from '../../utils/tree-operations/table-of-contents'
 
 type Options = {
   previewByPath: (path: string) => PreviewPath | null
@@ -586,10 +588,6 @@ export const atomicDecorations = (options: Options) => {
               if (!openBrace || !closeBrace) {
                 return false
               }
-              const sectionCtrlSeqNode = ancestorNode.getChild('$CtrlSeq')
-              if (!sectionCtrlSeqNode) {
-                return false
-              }
               const titleNode = argumentNode.getChild('LongArg')
               if (!titleNode) {
                 return false
@@ -599,20 +597,15 @@ export const atomicDecorations = (options: Options) => {
                 return false
               }
 
-              const showBraces =
-                selectionIntersects(state.selection, sectionCtrlSeqNode) ||
-                selectionIntersects(state.selection, openBrace) ||
-                selectionIntersects(state.selection, closeBrace)
-
               decorations.push(
                 Decoration.replace({
-                  widget: new BraceWidget(showBraces ? '{' : ''),
+                  widget: new BraceWidget(),
                 }).range(nodeRef.from, titleNode.from)
               )
 
               decorations.push(
                 Decoration.replace({
-                  widget: new BraceWidget(showBraces ? '}' : ''),
+                  widget: new BraceWidget(),
                 }).range(closeBrace.from, closeBrace.to)
               )
 
@@ -819,24 +812,39 @@ export const atomicDecorations = (options: Options) => {
           // math equations
           const ancestorNode = mathAncestorNode(state, nodeRef.from)
 
-          if (
-            ancestorNode &&
-            (ancestorNode.type.is('$Environment')
-              ? shouldDecorateFromLineEdges(state, ancestorNode)
-              : shouldDecorate(state, ancestorNode))
-          ) {
-            const math = parseMathContainer(state, nodeRef, ancestorNode)
-
-            if (math && math.passToMathJax) {
+          const math =
+            ancestorNode && parseMathContainer(state, nodeRef, ancestorNode)
+          if (ancestorNode && math?.passToMathJax) {
+            if (
+              ancestorNode.type.is('$Environment')
+                ? shouldDecorateFromLineEdges(state, ancestorNode)
+                : shouldDecorate(state, ancestorNode)
+            ) {
               decorations.push(
                 Decoration.replace({
                   widget: new MathWidget(
                     math.content,
                     math.displayMode,
-                    commandDefinitions
+                    commandDefinitions,
+                    math.pos - ancestorNode.from
                   ),
                   block: math.displayMode,
                 }).range(ancestorNode.from, ancestorNode.to)
+              )
+            } else if (math.displayMode) {
+              // keep the result visible below the source while editing it
+              const end = state.doc.lineAt(ancestorNode.to).to
+              decorations.push(
+                Decoration.widget({
+                  widget: new MathWidget(
+                    math.content,
+                    true,
+                    commandDefinitions,
+                    math.pos - end
+                  ),
+                  block: true,
+                  side: 1,
+                }).range(end)
               )
             }
           }
@@ -1210,6 +1218,24 @@ export const atomicDecorations = (options: Options) => {
                     Decoration.replace({}).range(range.from, range.to)
                   )
                   return false
+                }
+              } else if (commandName === '\\tableofcontents') {
+                const line = state.doc.lineAt(nodeRef.from)
+                if (
+                  line.text.trim() === commandName &&
+                  shouldDecorateFromLineEdges(state, nodeRef)
+                ) {
+                  const entries = getTocEntries(state, tree)
+                  // with nothing to list, the command stays visible
+                  if (entries.length) {
+                    decorations.push(
+                      Decoration.replace({
+                        widget: new TableOfContentsWidget(entries),
+                        block: true,
+                      }).range(line.from, line.to)
+                    )
+                    return false
+                  }
                 }
               } else if (commandName === '\\lstinputlisting') {
                 const argument = lstInputListingArgument(commandNode, state)

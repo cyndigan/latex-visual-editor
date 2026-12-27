@@ -73,6 +73,9 @@ export const markDecorations = ViewPlugin.define(
                   commandNode?.type.is('GlossaryReference') ||
                   commandNode?.type.is('GlossaryDisplay')
 
+                const isReference =
+                  commandNode?.type.is('Ref') || commandNode?.type.is('Cite')
+
                 // These commands are styled across their whole visual representation.
                 if (text === 'label' || isGlossaryCommand) {
                   // decorate the whole command
@@ -93,7 +96,9 @@ export const markDecorations = ViewPlugin.define(
                   if (to > from) {
                     decorations.push(
                       Decoration.mark({
-                        class: `ol-cm-command-${text}`,
+                        class: isReference
+                          ? `ol-cm-command-${text} ol-cm-reference`
+                          : `ol-cm-command-${text}`,
                         inclusive: true,
                       }).range(from, to)
                     )

@@ -1,0 +1,69 @@
+# Checks and packages pull requests to main. When a version tag is pushed, it
+# also publishes the extension to the VS Code Marketplace, signing in with
+# trusted publishing so that no token is stored, and creates a GitHub release.
+name: Publish
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # Installs, checks and packages without access to the Marketplace.
+  package:
+    # Some tests expect Windows paths.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check that the tag matches the version in package.json
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+      - run: npm ci
+      # Also type-checks, tests and builds, through vscode:prepublish.
+      - run: npm run package -- --out extension.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension
+          path: extension.vsix
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension
+      - run: npx vsce publish --oidc --packagePath extension.vsix
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension
+      - run: gh release create "$GITHUB_REF_NAME" extension.vsix --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -2,6 +2,7 @@ import { BeginWidget } from './begin'
 import { EditorView } from '@codemirror/view'
 import { SyntaxNode } from '@lezer/common'
 import { typesetNodeIntoElement } from '../utils/typeset-content'
+import { typesetSourcePosition } from '../utils/source-position'
 import { loadMathJax } from '../../../../mathjax/load-mathjax'
 
 export class BeginTheoremWidget extends BeginWidget {
@@ -37,10 +38,36 @@ export class BeginTheoremWidget extends BeginWidget {
     return element.getBoundingClientRect()
   }
 
+  clickedPosition(
+    view: EditorView,
+    element: HTMLElement,
+    begin: SyntaxNode,
+    event: MouseEvent
+  ) {
+    const suffix = element.querySelector('.ol-cm-environment-argument')
+    const argument = begin
+      .getChild('OptionalArgument')
+      ?.getChild('ShortOptionalArg')
+    if (
+      suffix &&
+      argument &&
+      event.clientX >= suffix.getBoundingClientRect().left
+    ) {
+      const source = view.state.sliceDoc(argument.from, argument.to)
+      const offset = typesetSourcePosition(suffix, source, {
+        x: event.clientX,
+        y: event.clientY,
+      })
+      if (offset !== null) return argument.from + offset
+    }
+    return super.clickedPosition(view, element, begin, event)
+  }
+
   buildName(nameElement: HTMLSpanElement, view: EditorView) {
     nameElement.textContent = this.name
     if (this.argumentNode) {
       const suffixElement = document.createElement('span')
+      suffixElement.classList.add('ol-cm-environment-argument')
       typesetNodeIntoElement(this.argumentNode, suffixElement, view.state)
       nameElement.append(' (', suffixElement, ')')
 
