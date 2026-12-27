@@ -10,6 +10,7 @@ public, so release only when asked.
 3. Merge with a merge commit.
 4. Tag the merge commit on `main` as `vx.y.z` and push the tag.
 5. Check that the workflow run succeeded.
+6. Delete the release branch, both on GitHub and locally.
 
 Text that users see, such as pull request descriptions, release notes and the
 README, describes the changes without comparing the editor to other products.
