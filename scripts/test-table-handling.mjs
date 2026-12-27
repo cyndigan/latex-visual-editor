@@ -35,6 +35,9 @@ await writeFile(
     'extensions.autoCheckUpdates': false,
     'extensions.autoUpdate': false,
     'latexVisualEditor.useOverleafKeybindings': true,
+    // A native menu cannot be driven by Playwright.
+    'window.menuStyle': 'custom',
+    'window.titleBarStyle': 'custom',
   })
 )
 await writeFile(
@@ -148,51 +151,11 @@ try {
   await mathCell.locator('mjx-container').waitFor({ timeout: 10_000 })
 
   await cells.first().click()
-  await openTableMenu(frame, cells.first())
-  await frame.locator('#table-generator-align-dropdown').hover()
-  const menuIcons = frame.locator(
-    '.table-generator-context-menu .material-symbols'
-  )
-  await menuIcons.first().waitFor({ state: 'visible', timeout: 5_000 })
-  const iconRendering = await menuIcons.evaluateAll(elements => ({
-    fontLoaded: document.fonts.check('20px "Material Symbols Rounded"'),
-    fontFamilies: elements.map(
-      element => getComputedStyle(element).fontFamily
-    ),
-    widths: elements.map(element => element.getBoundingClientRect().width),
-  }))
-  if (
-    !iconRendering.fontLoaded ||
-    iconRendering.fontFamilies.some(
-      family => !family.includes('Material Symbols Rounded')
-    ) ||
-    iconRendering.widths.some(width => width > 32)
-  ) {
-    throw new Error(
-      `Table menu Material Symbols did not render correctly: ${JSON.stringify(iconRendering)}`
-    )
-  }
+  await openTableMenu(window, cells.first())
   if (process.env.TABLE_HANDLING_SCREENSHOT) {
-    await frame.locator('.table-generator-context-menu').screenshot({
-      path: process.env.TABLE_HANDLING_SCREENSHOT,
-    })
+    await window.screenshot({ path: process.env.TABLE_HANDLING_SCREENSHOT })
   }
-  await frame.locator('#table-generator-caption-dropdown').hover()
-  const captionAboveOption = frame.locator('#table-generator-caption-above')
-  const captionOptionReceivesPointer = await captionAboveOption.evaluate(
-    element => {
-      const rect = element.getBoundingClientRect()
-      const hit = document.elementFromPoint(
-        rect.left + rect.width / 2,
-        rect.top + rect.height / 2
-      )
-      return hit !== null && element.contains(hit)
-    }
-  )
-  if (!captionOptionReceivesPointer) {
-    throw new Error('Table menu item is clipped or blocked from pointer input')
-  }
-  await captionAboveOption.click()
+  await pickMenuItem(window, 'Caption', 'Caption Above')
   await frame.locator('.table-generator-table').waitFor({
     state: 'visible',
     timeout: 10_000,
@@ -204,9 +167,8 @@ try {
   const cellsAfterCaptionMove = tableAfterCaptionMove.locator(
     'tbody .table-generator-cell'
   )
-  await openTableMenu(frame, cellsAfterCaptionMove.first())
-  await frame.locator('#table-generator-caption-dropdown').hover()
-  await frame.locator('#table-generator-caption-below').click()
+  await openTableMenu(window, cellsAfterCaptionMove.first())
+  await pickMenuItem(window, 'Caption', 'Caption Below')
   await frame.locator('.table-generator-table').waitFor({
     state: 'visible',
     timeout: 10_000,
@@ -232,9 +194,8 @@ try {
   await window.keyboard.press('Escape')
 
   const firstColumn = cells.first()
-  await openTableMenu(frame, firstColumn)
-  await frame.locator('#format_text_wrap').hover()
-  await frame.locator('#table-generator-wrap-text').click()
+  await openTableMenu(window, firstColumn)
+  await pickMenuItem(window, 'Column Width', 'Fixed Width (Wrap Text)...')
   const widthDialog = frame.locator('.table-generator-width-modal')
   await widthDialog.waitFor({ state: 'visible', timeout: 5_000 })
   await widthDialog.locator('button', { hasText: 'Cancel' }).click()
@@ -246,8 +207,8 @@ try {
   if (scrollTopBeforeAction < 100) {
     throw new Error('Table scroll regression test did not reach a scrolled view')
   }
-  await openTableMenu(frame, firstColumn)
-  await frame.locator('#table-generator-insert-column-right').click()
+  await openTableMenu(window, firstColumn)
+  await pickMenuItem(window, 'Insert Column Right')
 
   try {
     await table.waitFor({ state: 'visible', timeout: 10_000 })
@@ -356,11 +317,28 @@ async function waitForWindow(browserInstance) {
   throw new Error(`VS Code did not create a workbench page: ${codeErrors}`)
 }
 
-async function openTableMenu(frame, target) {
+/** VS Code's own context menu, which is outside the webview. */
+async function openTableMenu(window, target) {
   await target.click({ button: 'right' })
-  await frame
-    .locator('.table-generator-context-menu')
+  await window
+    .getByRole('menuitem', { name: 'Delete Table' })
     .waitFor({ state: 'visible', timeout: 5_000 })
+}
+
+async function pickMenuItem(window, name, submenuName) {
+  // VS Code ignores a click that comes right after a menu opens.
+  const click = async item => {
+    await item.hover()
+    await window.waitForTimeout(400)
+    await item.click()
+    await item.waitFor({ state: 'hidden', timeout: 5_000 })
+  }
+  let item = window.getByRole('menuitem', { name, exact: true })
+  if (submenuName) {
+    await item.hover()
+    item = window.getByRole('menuitem', { name: submenuName, exact: true })
+  }
+  await click(item)
 }
 
 async function selectRange(first, last) {

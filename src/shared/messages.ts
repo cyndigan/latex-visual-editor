@@ -75,6 +75,9 @@ export type HostToWebviewMessage =
         | 'removeManualFoldingRanges'
         | 'syncState'
         | 'revealSelection'
+        | 'tableAction'
+      /** The table menu item that was picked. */
+      action?: string
       requestId?: string
       selection?: { anchor: number; head: number }
     }

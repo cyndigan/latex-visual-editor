@@ -18,6 +18,7 @@ import { visualHighlightStyle, visualTheme } from '../../extensions/visual/visua
 import { editorTheme, themeClassHighlighter } from '../../themes/cm6'
 import { withinFormattingCommand } from '../../utils/tree-operations/formatting'
 import { lineBreakAt } from './cell-lines'
+import { lostFocusToMenu } from '../../utils/menu-focus'
 import {
   useTableEditing,
   type CaretPosition,
@@ -171,8 +172,9 @@ export function CellInput() {
           ]),
           EditorView.lineWrapping,
           EditorView.domEventHandlers({
-            blur: event => {
-              if (!left) callbacks.current.blurEditing(event.relatedTarget)
+            blur: (event, view) => {
+              if (left || lostFocusToMenu(view.contentDOM)) return
+              callbacks.current.blurEditing(event.relatedTarget)
             },
           }),
           EditorView.updateListener.of(update => {

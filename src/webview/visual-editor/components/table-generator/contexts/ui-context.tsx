@@ -7,47 +7,36 @@ import {
   type PropsWithChildren,
 } from 'react'
 
-export type MenuPosition = { x: number; y: number }
+/** A menu command waiting for the table to be rebuilt. */
+export type MenuRequest = { command: string }
 type Dialog = 'help' | 'width' | null
 type UIContextValue = {
-  openMenu: string | null
-  contextMenu: MenuPosition | null
+  request: MenuRequest | null
   dialog: Dialog
-  openSubmenu(id: string | null): void
-  openContextMenu(position: MenuPosition): void
-  closeMenu(): void
+  requestCommand(request: MenuRequest): void
+  clearRequest(): void
   setDialog(dialog: Dialog): void
 }
 
 const UIContext = createContext<UIContextValue | null>(null)
 
 export function TableUIProvider({ children }: PropsWithChildren) {
-  const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [dialog, setDialogState] = useState<Dialog>(null)
-  const [contextMenu, setContextMenu] = useState<MenuPosition | null>(null)
-  const closeMenu = useCallback(() => {
-    setOpenMenu(null)
-    setContextMenu(null)
-  }, [])
-  const openContextMenu = useCallback((position: MenuPosition) => {
-    setOpenMenu(null)
-    setContextMenu(position)
-  }, [])
+  const [request, setRequest] = useState<MenuRequest | null>(null)
+  const clearRequest = useCallback(() => setRequest(null), [])
   const setDialog = useCallback((next: Dialog) => {
-    closeMenu()
+    setRequest(null)
     setDialogState(next)
-  }, [closeMenu])
+  }, [])
   const value = useMemo(
     () => ({
-      openMenu,
-      contextMenu,
+      request,
       dialog,
-      openSubmenu: setOpenMenu,
-      openContextMenu,
-      closeMenu,
+      requestCommand: setRequest,
+      clearRequest,
       setDialog,
     }),
-    [openMenu, contextMenu, dialog, openContextMenu, closeMenu, setDialog]
+    [request, dialog, clearRequest, setDialog]
   )
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>
 }

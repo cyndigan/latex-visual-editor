@@ -8,7 +8,7 @@ import {
   type TableEnvironmentData,
 } from './contexts/table-context'
 import { TableInteractionProvider } from './contexts/interaction-context'
-import { TableUIProvider, useTableUI } from './contexts/ui-context'
+import { TableUIProvider } from './contexts/ui-context'
 import { AddButtons } from './add-buttons'
 import { TableContextMenu } from './toolbar/context-menu'
 import { Table } from './table'
@@ -47,16 +47,6 @@ function TabularBody({
 }: {
   wrapperRef: React.RefObject<HTMLDivElement | null>
 }) {
-  const { closeMenu } = useTableUI()
-  useEffect(() => {
-    const close = (event: MouseEvent) => {
-      if (!(event.target as HTMLElement).closest('[aria-haspopup="menu"]')) {
-        closeMenu()
-      }
-    }
-    document.addEventListener('click', close)
-    return () => document.removeEventListener('click', close)
-  }, [closeMenu])
   return (
     <>
       <Table />

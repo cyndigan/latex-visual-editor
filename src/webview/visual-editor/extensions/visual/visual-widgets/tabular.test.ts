@@ -83,6 +83,17 @@ const openMenu = (element: Element) =>
     )
   })
 
+/** Picks an item of the menu that VS Code shows. */
+const pick = (command: string) =>
+  act(() => {
+    window.dispatchEvent(
+      new CustomEvent('table-menu-command', { detail: command })
+    )
+  })
+
+const menuContext = (dom: HTMLElement) =>
+  JSON.parse(dom.dataset.vscodeContext ?? '{}')
+
 describe('TabularWidget', () => {
   const mounted: Array<{ widget: TabularWidget; dom: HTMLElement }> = []
   afterEach(() => {
@@ -451,11 +462,7 @@ describe('TabularWidget', () => {
       }
     })
     openMenu(secondColumn[1])
-    act(() => {
-      dom
-        .querySelector<HTMLButtonElement>('#table-generator-remove-column')!
-        .click()
-    })
+    pick('delete-column')
 
     expect(Array.isArray(transaction!.changes)).toBe(true)
     const nextState = state.update({
@@ -543,20 +550,7 @@ describe('TabularWidget', () => {
           )
       })
       openMenu(cell)
-      act(() => {
-        dom
-          .querySelector<HTMLButtonElement>(
-            '#table-generator-caption-dropdown'
-          )!
-          .click()
-      })
-      act(() => {
-        dom
-          .querySelector<HTMLButtonElement>(
-            `#table-generator-caption-${target}`
-          )!
-          .click()
-      })
+      pick(`caption-${target}`)
       expect(transaction?.changes).toBeDefined()
       const next = state.update({ changes: transaction!.changes as never }).state
       act(() => widget.destroy(dom))
@@ -579,44 +573,23 @@ A\\
     )
   })
 
-  it('opens the table menu and its submenus', () => {
+  it('leaves the context menu to VS Code and describes the cells', () => {
     const { dom, cells } = createWidget()
+    const event = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      button: 2,
+    })
     act(() => {
-      cells[0].dispatchEvent(
-        new MouseEvent('mousedown', { bubbles: true, button: 0 })
-      )
-      cells[0].dispatchEvent(
-        new MouseEvent('mousemove', {
-          bubbles: true,
-          buttons: 1,
-          clientX: 10,
-        })
-      )
-      cells[0].dispatchEvent(
-        new MouseEvent('mouseup', {
-          bubbles: true,
-          button: 0,
-          clientX: 10,
-        })
-      )
+      cells[0].dispatchEvent(event)
     })
 
-    openMenu(cells[0])
-    act(() => {
-      dom
-        .querySelector<HTMLButtonElement>(
-          '#table-generator-borders-dropdown'
-        )!
-        .click()
+    expect(event.defaultPrevented).toBe(false)
+    expect(menuContext(dom)).toMatchObject({
+      webviewSection: 'latexTable',
+      latexTableMerged: false,
     })
-    expect(
-      dom.querySelector('#table-generator-borders-fully-bordered')
-    ).not.toBeNull()
-
-    expect(
-      dom.querySelector('#table-generator-insert-column-left')
-    ).not.toBeNull()
-    expect(dom.querySelector('#table-generator-insert-row-below')).not.toBeNull()
+    expect(cells[0].classList.contains('selected')).toBe(true)
   })
 
   it('runs menu commands', () => {
@@ -637,20 +610,7 @@ A\\
       )
     })
     openMenu(cells[0])
-    act(() => {
-      dom
-        .querySelector<HTMLButtonElement>(
-          '#table-generator-borders-dropdown'
-        )!
-        .click()
-    })
-    act(() => {
-      dom
-        .querySelector<HTMLButtonElement>(
-          '#table-generator-borders-no-borders'
-        )!
-        .click()
-    })
+    pick('borders-none')
     expect(dispatches.some(dispatch => dispatch && typeof dispatch === 'object'))
       .toBe(true)
   })
@@ -672,14 +632,7 @@ A\\
   it('opens the width dialog without dispatching a document mutation', () => {
     const { dom, dispatches } = createWidget()
     openMenu(dom.querySelector('.table-generator-cell')!)
-    act(() => {
-      dom.querySelector<HTMLButtonElement>('#format_text_wrap')!.click()
-    })
-    act(() => {
-      dom
-        .querySelector<HTMLButtonElement>('#table-generator-wrap-text')!
-        .click()
-    })
+    pick('wrap-text')
     expect(dom.querySelector('.table-generator-width-modal')).not.toBeNull()
     expect(dispatches).toHaveLength(0)
   })
@@ -706,11 +659,8 @@ A\\
       )
     })
     openMenu(cells[1])
-    const merge = dom.querySelector<HTMLButtonElement>(
-      '#table-generator-merge-cells'
-    )!
-    expect(merge.disabled).toBe(false)
-    act(() => merge.click())
+    expect(menuContext(dom).latexTableMergeable).toBe(true)
+    pick('merge-cells')
     expect(dispatches.at(-1)).toMatchObject({
       changes: { insert: String.raw`\multicolumn{2}{c}{first second}` },
     })

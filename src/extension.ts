@@ -27,6 +27,7 @@ import {
   LatexVisualEditorProvider,
   VISUAL_EDITOR_VIEW_TYPE,
 } from './extension/latexVisualEditorProvider'
+import { TABLE_MENU_COMMANDS } from './shared/tableMenu'
 
 /**
  * Activates commands and the custom text editor.
@@ -101,6 +102,15 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   context.subscriptions.push(
+    ...TABLE_MENU_COMMANDS.map(([name, action]) =>
+      vscode.commands.registerCommand(`latexVisualEditor.table.${name}`, () => {
+        void getActiveVisualEditor()?.webview.postMessage({
+          type: 'command',
+          command: 'tableAction',
+          action,
+        })
+      })
+    ),
     vscode.commands.registerCommand('latexVisualEditor.openVisual', openVisual),
     vscode.commands.registerCommand('latexVisualEditor.openSource', openSource),
     vscode.commands.registerCommand('latexVisualEditor.toggle', async (uri?: vscode.Uri) => {

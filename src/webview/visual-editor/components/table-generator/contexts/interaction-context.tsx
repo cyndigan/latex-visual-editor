@@ -69,7 +69,7 @@ export function TableInteractionProvider({
   children,
 }: PropsWithChildren<{ wrapperRef: RefObject<HTMLDivElement | null> }>) {
   const { view, parsed, positions, environment, content } = useTableContext()
-  const { openContextMenu } = useTableUI()
+  const { requestCommand } = useTableUI()
   const model = parsed.table
   const selectionKey = positions.tabular.from
   const [selectionState, setSelectionState] = useState<TableSelection | null>(
@@ -288,6 +288,11 @@ export function TableInteractionProvider({
     },
     [commitEditing, view, wrapperRef]
   )
+
+  const hasDraft = useCallback(() => {
+    const current = editingRef.current
+    return Boolean(current && current.content !== current.original)
+  }, [])
 
   const stepHistory = useCallback(
     (step: HistoryStep) => {
@@ -527,7 +532,7 @@ export function TableInteractionProvider({
   const runAction = useCallback(
     (action: TableAction) => {
       if (action.type === 'menu') {
-        openContextMenu(action)
+        requestCommand(action)
         return
       }
       if (view.state.readOnly) return
@@ -562,7 +567,7 @@ export function TableInteractionProvider({
         })
       )
     },
-    [dispatchCommand, model, openContextMenu, positions, startEditing, view,
+    [dispatchCommand, model, requestCommand, positions, startEditing, view,
       wrapperRef]
   )
 
@@ -834,10 +839,12 @@ export function TableInteractionProvider({
       blurEditing,
       leaveCell,
       requestAction,
+      hasDraft,
       stepHistory,
     }),
     [editing, startEditing, updateDraft, commitEditing, cancelEditing,
-      blurEditing, leaveCell, requestAction, stepHistory]
+      blurEditing, leaveCell, requestAction, hasDraft,
+      stepHistory]
   )
   return (
     <SelectionContext.Provider value={selectionValue}>

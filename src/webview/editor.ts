@@ -311,7 +311,11 @@ window.addEventListener('message', event => {
       if (message.command === 'insertFigure') openImagePicker()
       else if (message.command === 'insertTable') insertTable(3, 3)
       else if (view && runFoldingCommand(message.command, view)) break
-      else if (message.command === 'syncState' && view && message.requestId) {
+      else if (message.command === 'tableAction') {
+        window.dispatchEvent(
+          new CustomEvent('table-menu-command', { detail: message.action })
+        )
+      } else if (message.command === 'syncState' && view && message.requestId) {
         vscode.postMessage({
           type: 'stateSnapshot',
           requestId: message.requestId,

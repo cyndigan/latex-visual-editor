@@ -226,46 +226,6 @@ body {
 .table-generator-cell-input .cm-editor.cm-editor { outline: none; }
 
 
-/* Outweigh the styles that it shares with its submenus. */
-.table-generator-context-menu.table-generator-toolbar-dropdown-popover {
-  position: fixed;
-  z-index: 1000;
-  cursor: default;
-  line-height: 1.3;
-  user-select: none;
-}
-
-.table-generator-submenu {
-  position: relative;
-}
-
-.table-generator-submenu > button {
-  width: 100%;
-}
-
-.table-generator-submenu > .table-generator-toolbar-dropdown-popover {
-  top: -5px;
-  left: 100%;
-}
-
-.opens-left > .table-generator-submenu > .table-generator-toolbar-dropdown-popover {
-  right: 100%;
-  left: auto;
-}
-
-.opens-up > .table-generator-submenu > .table-generator-toolbar-dropdown-popover {
-  top: auto;
-  bottom: -5px;
-}
-
-.table-generator-toolbar-dropdown-popover {
-  position: absolute;
-  z-index: 154;
-  border: 1px solid var(--table-generator-toolbar-dropdown-border-color);
-  border-radius: 4px;
-  box-shadow: 0 3px 10px var(--table-generator-toolbar-shadow-color);
-}
-
 .table-generator-dialog-backdrop {
   position: fixed;
   z-index: 1000;

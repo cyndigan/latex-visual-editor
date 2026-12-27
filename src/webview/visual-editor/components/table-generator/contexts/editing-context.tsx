@@ -23,7 +23,7 @@ export type TableAction =
       /** Stay within the table instead of adding to it. */
       clamp?: boolean
     }
-  | { type: 'menu'; x: number; y: number }
+  | { type: 'menu'; command: string }
 
 export type EditingCell = {
   row: number
@@ -50,6 +50,8 @@ export type EditingContextValue = {
   leaveCell(direction: CellDirection, x?: number): boolean
   /** Commits the current edit and then runs an action. */
   requestAction(action: TableAction): void
+  /** Whether the edited cell holds text that is not yet in the document. */
+  hasDraft(): boolean
   /** Undoes or redoes a change to the document from a cell. */
   stepHistory(step: HistoryStep): void
 }

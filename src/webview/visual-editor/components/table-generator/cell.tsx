@@ -7,6 +7,7 @@ import { TableSelection } from './table-selection'
 import { useTableContext } from './contexts/table-context'
 import { useTableSelection } from './contexts/selection-context'
 import { useTableEditing } from './contexts/editing-context'
+import { setMenuTarget } from './toolbar/context-menu'
 
 export function Cell({
   cell,
@@ -27,7 +28,8 @@ export function Cell({
   borderTop: number
   borderBottom: number
 }) {
-  const { view, parsed } = useTableContext()
+  const { view, parsed, host, environment, directTableChild } =
+    useTableContext()
   const selectionState = useTableSelection()
   const editingState = useTableEditing()
   const renderRef = useRef<HTMLDivElement>(null)
@@ -121,21 +123,25 @@ export function Cell({
         )
       }}
       onContextMenu={event => {
-        event.preventDefault()
+        // The event goes on, so that VS Code shows its menu. An edit is left
+        // open, which keeps the text that is selected in it.
+        let selection = selectionState.selection
         if (
-          !selectionState.selection?.contains(rowIndex, fromColumn, parsed.table)
+          !editing &&
+          !selection?.contains(rowIndex, fromColumn, parsed.table)
         ) {
-          selectionState.setSelection(
-            new TableSelection(
-              { row: rowIndex, cell: fromColumn },
-              { row: rowIndex, cell: toColumn }
-            )
-          )
+          selection = new TableSelection(
+            { row: rowIndex, cell: fromColumn },
+            { row: rowIndex, cell: toColumn }
+          ).explode(parsed.table)
+          selectionState.setSelection(selection)
         }
-        editingState.requestAction({
-          type: 'menu',
-          x: event.clientX,
-          y: event.clientY,
+        if (!selection || view.state.readOnly) {
+          event.preventDefault()
+          return
+        }
+        setMenuTarget(host, selection, parsed.table, {
+          caption: Boolean(environment && directTableChild),
         })
       }}
       onMouseMove={event => {
