@@ -32,16 +32,16 @@ function caretOffset(editor: EditorView, caret?: CaretPosition): number {
 }
 
 export function CellInput() {
-  const { editing, updateDraft, commitEditing, cancelEditing, leaveCell } =
+  const { editing, updateDraft, blurEditing, cancelEditing, leaveCell } =
     useTableEditing()
   const ref = useRef<HTMLDivElement>(null)
   const callbacks = useRef({
     updateDraft,
-    commitEditing,
+    blurEditing,
     cancelEditing,
     leaveCell,
   })
-  callbacks.current = { updateDraft, commitEditing, cancelEditing, leaveCell }
+  callbacks.current = { updateDraft, blurEditing, cancelEditing, leaveCell }
 
   useLayoutEffect(() => {
     const host = ref.current
@@ -102,8 +102,8 @@ export function CellInput() {
           ]),
           EditorView.lineWrapping,
           EditorView.domEventHandlers({
-            blur: () => {
-              if (!left) callbacks.current.commitEditing()
+            blur: event => {
+              if (!left) callbacks.current.blurEditing(event.relatedTarget)
             },
           }),
           EditorView.updateListener.of(update => {

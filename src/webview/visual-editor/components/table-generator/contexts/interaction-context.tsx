@@ -177,6 +177,16 @@ export function TableInteractionProvider({
     setEditing(null)
     highlightEditedCell()
   }, [highlightEditedCell])
+  const blurEditing = useCallback(
+    (next: EventTarget | null) => {
+      // Escape and Tab end the edit before the editor loses focus.
+      if (!editingRef.current) return
+      // Cells are only highlighted when the user selects them.
+      if (!wrapperRef.current?.contains(next as Node | null)) setSelection(null)
+      commitEditing(false)
+    },
+    [commitEditing, setSelection, wrapperRef]
+  )
   const startEditing = useCallback(
     (
       row: number,
@@ -769,11 +779,12 @@ export function TableInteractionProvider({
       updateDraft,
       commitEditing,
       cancelEditing,
+      blurEditing,
       leaveCell,
       requestAction,
     }),
     [editing, startEditing, updateDraft, commitEditing, cancelEditing,
-      leaveCell, requestAction]
+      blurEditing, leaveCell, requestAction]
   )
   return (
     <SelectionContext.Provider value={selectionValue}>

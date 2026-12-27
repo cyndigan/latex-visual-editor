@@ -218,6 +218,7 @@ body {
 .table-generator-cell-input .cm-editor .cm-content.cm-content { padding: 0; }
 .table-generator-cell-input .cm-scroller { overflow: hidden; }
 .table-generator-cell-input .cm-line { padding: 0; }
+.table-generator-cell-input .cm-editor.cm-editor { outline: none; }
 
 
 /* Outweigh the styles that it shares with its submenus. */

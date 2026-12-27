@@ -33,6 +33,8 @@ export type EditingContextValue = {
   updateDraft(content: string): void
   commitEditing(highlight?: boolean): void
   cancelEditing(): void
+  /** Ends the edit because focus moved to `next`. */
+  blurEditing(next: EventTarget | null): void
   /** Moves the caret to another cell. Returns false if there is none. */
   leaveCell(direction: CellDirection, x?: number): boolean
   /** Commits the current edit and then runs an action. */

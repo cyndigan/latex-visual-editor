@@ -90,12 +90,17 @@ export const tableGeneratorTheme = EditorView.baseTheme({
     '--table-generator-focus-negative-border-width': '-2px',
   },
 
+  // Focused for keyboard shortcuts, which needs no ring around the table.
+  '.table-generator.ol-cm-tabular:focus': {
+    outline: 'none',
+  },
+
   '.table-generator-cell.selected': {
     'background-color': 'var(--table-generator-selected-background-color)',
   },
 
   '.table-generator-cell:focus-visible': {
-    outline: '2px dotted var(--table-generator-focus-border-color)',
+    outline: 'none',
   },
 
   '.table-generator-cell': {
