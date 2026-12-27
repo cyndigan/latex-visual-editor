@@ -70,12 +70,61 @@ export const overleafKeymap = Prec.highest(
   ])
 )
 
+/** The braces of the heading that the caret is at an edge of. */
+const headingAt = (state: EditorState, edge: 'start' | 'end') => {
+  const { main } = state.selection
+  if (!main.empty) return null
+  const command = ancestorNodeOfType(
+    state,
+    main.head,
+    'SectioningCommand',
+    edge === 'start' ? -1 : 1
+  )
+  const argument = command?.getChild('SectioningArgument')
+  const title = argument?.getChild('LongArg')
+  const close = argument?.getChild('CloseBrace')
+  if (!command || !title || !close) return null
+  if (main.head !== (edge === 'start' ? title.from : title.to)) return null
+  return { command, title, close }
+}
+
+// The braces are hidden, so deleting one of them alone would be unexpected.
+const deleteAtHeadingStart = (view: EditorView) => {
+  const heading = headingAt(view.state, 'start')
+  if (!heading) return false
+  const { command, title, close } = heading
+  view.dispatch({
+    changes: [
+      { from: command.from, to: title.from },
+      { from: close.from, to: close.to },
+    ],
+    selection: EditorSelection.cursor(command.from),
+    userEvent: 'delete.backward',
+  })
+  return true
+}
+
+const deleteAtHeadingEnd = (view: EditorView) => {
+  const heading = headingAt(view.state, 'end')
+  if (!heading) return false
+  const { to } = heading.close
+  if (to < view.state.doc.length) {
+    view.dispatch({
+      changes: { from: to, to: to + 1 },
+      userEvent: 'delete.forward',
+    })
+  }
+  return true
+}
+
 /**
  * A keymap which provides behaviours for the visual editor,
  * including lists and text formatting.
  */
 export const visualKeymap = Prec.highest(
   keymap.of([
+    { key: 'Backspace', run: deleteAtHeadingStart },
+    { key: 'Delete', run: deleteAtHeadingEnd },
     // create a new list item with the same indentation
     {
       key: 'Enter',

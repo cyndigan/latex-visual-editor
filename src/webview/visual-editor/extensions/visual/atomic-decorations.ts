@@ -588,10 +588,6 @@ export const atomicDecorations = (options: Options) => {
               if (!openBrace || !closeBrace) {
                 return false
               }
-              const sectionCtrlSeqNode = ancestorNode.getChild('$CtrlSeq')
-              if (!sectionCtrlSeqNode) {
-                return false
-              }
               const titleNode = argumentNode.getChild('LongArg')
               if (!titleNode) {
                 return false
@@ -601,20 +597,15 @@ export const atomicDecorations = (options: Options) => {
                 return false
               }
 
-              const showBraces =
-                selectionIntersects(state.selection, sectionCtrlSeqNode) ||
-                selectionIntersects(state.selection, openBrace) ||
-                selectionIntersects(state.selection, closeBrace)
-
               decorations.push(
                 Decoration.replace({
-                  widget: new BraceWidget(showBraces ? '{' : ''),
+                  widget: new BraceWidget(),
                 }).range(nodeRef.from, titleNode.from)
               )
 
               decorations.push(
                 Decoration.replace({
-                  widget: new BraceWidget(showBraces ? '}' : ''),
+                  widget: new BraceWidget(),
                 }).range(closeBrace.from, closeBrace.to)
               )
 
