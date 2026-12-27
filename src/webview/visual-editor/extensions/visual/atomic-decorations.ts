@@ -819,15 +819,14 @@ export const atomicDecorations = (options: Options) => {
           // math equations
           const ancestorNode = mathAncestorNode(state, nodeRef.from)
 
-          if (
-            ancestorNode &&
-            (ancestorNode.type.is('$Environment')
-              ? shouldDecorateFromLineEdges(state, ancestorNode)
-              : shouldDecorate(state, ancestorNode))
-          ) {
-            const math = parseMathContainer(state, nodeRef, ancestorNode)
-
-            if (math && math.passToMathJax) {
+          const math =
+            ancestorNode && parseMathContainer(state, nodeRef, ancestorNode)
+          if (ancestorNode && math?.passToMathJax) {
+            if (
+              ancestorNode.type.is('$Environment')
+                ? shouldDecorateFromLineEdges(state, ancestorNode)
+                : shouldDecorate(state, ancestorNode)
+            ) {
               decorations.push(
                 Decoration.replace({
                   widget: new MathWidget(
@@ -838,6 +837,21 @@ export const atomicDecorations = (options: Options) => {
                   ),
                   block: math.displayMode,
                 }).range(ancestorNode.from, ancestorNode.to)
+              )
+            } else if (math.displayMode) {
+              // keep the result visible below the source while editing it
+              const end = state.doc.lineAt(ancestorNode.to).to
+              decorations.push(
+                Decoration.widget({
+                  widget: new MathWidget(
+                    math.content,
+                    true,
+                    commandDefinitions,
+                    math.pos - end
+                  ),
+                  block: true,
+                  side: 1,
+                }).range(end)
               )
             }
           }
