@@ -214,13 +214,42 @@ body {
   line-height: inherit;
 }
 
+/* Outweigh the page margins that the visual theme gives every editor. */
+.table-generator-cell-input .cm-editor .cm-content.cm-content { padding: 0; }
 .table-generator-cell-input .cm-scroller { overflow: hidden; }
 .table-generator-cell-input .cm-line { padding: 0; }
 
 
-.table-generator-menu-caret {
-  margin-left: 4px;
-  font-size: 11px;
+/* Outweigh the styles that it shares with its submenus. */
+.table-generator-context-menu.table-generator-toolbar-dropdown-popover {
+  position: fixed;
+  z-index: 1000;
+  cursor: default;
+  line-height: 1.3;
+  user-select: none;
+}
+
+.table-generator-submenu {
+  position: relative;
+}
+
+.table-generator-submenu > button {
+  width: 100%;
+}
+
+.table-generator-submenu > .table-generator-toolbar-dropdown-popover {
+  top: -5px;
+  left: 100%;
+}
+
+.opens-left > .table-generator-submenu > .table-generator-toolbar-dropdown-popover {
+  right: 100%;
+  left: auto;
+}
+
+.opens-up > .table-generator-submenu > .table-generator-toolbar-dropdown-popover {
+  top: auto;
+  bottom: -5px;
 }
 
 .table-generator-toolbar-dropdown-popover {
@@ -239,6 +268,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 24px;
+  cursor: default;
   color: var(--vscode-editorWidget-foreground);
   background: rgb(0 0 0 / 35%);
   font-family: var(--vscode-font-family);

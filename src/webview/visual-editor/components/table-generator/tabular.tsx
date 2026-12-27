@@ -9,7 +9,8 @@ import {
 } from './contexts/table-context'
 import { TableInteractionProvider } from './contexts/interaction-context'
 import { TableUIProvider, useTableUI } from './contexts/ui-context'
-import { Toolbar } from './toolbar/toolbar'
+import { AddButtons } from './add-buttons'
+import { TableContextMenu } from './toolbar/context-menu'
 import { Table } from './table'
 import { TableDialogs } from './dialogs'
 
@@ -21,6 +22,7 @@ export type TabularProps = {
   tabularNode: SyntaxNode
   tableNode: SyntaxNode | null
   directTableChild: boolean
+  content: string
   host: HTMLDivElement
 }
 
@@ -57,8 +59,9 @@ function TabularBody({
   }, [closeMenu])
   return (
     <>
-      <Toolbar />
       <Table />
+      <AddButtons />
+      <TableContextMenu />
       <TableDialogs />
     </>
   )

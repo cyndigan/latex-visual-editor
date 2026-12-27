@@ -13,9 +13,17 @@ export class TableSelection {
   readonly from: TableCoordinate
   readonly to: TableCoordinate
 
-  constructor(from: TableCoordinate, to: TableCoordinate = from) {
+  /** The cell only holds the text caret, so it is not shown as selected. */
+  readonly caret: boolean
+
+  constructor(
+    from: TableCoordinate,
+    to: TableCoordinate = from,
+    caret = false
+  ) {
     this.from = from
     this.to = to
+    this.caret = caret
   }
 
   normalized() {

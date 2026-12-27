@@ -21,6 +21,9 @@ import { markDecorations } from '../mark-decorations'
   globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true
 
+// jsdom has no text layout, which CodeMirror needs to place the caret at a click.
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+
 describe('renderTableCellContent', () => {
   it('renders rich LaTeX formatting instead of raw commands', () => {
     const element = document.createElement('div')
@@ -72,6 +75,13 @@ describe('renderTableCellContent', () => {
     })
   })
 })
+
+const openMenu = (element: Element) =>
+  act(() => {
+    element.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, button: 2 })
+    )
+  })
 
 describe('TabularWidget', () => {
   const mounted: Array<{ widget: TabularWidget; dom: HTMLElement }> = []
@@ -159,7 +169,7 @@ describe('TabularWidget', () => {
     }
   }
 
-  it('inserts a caret and keeps table options visible on a single click', () => {
+  it('inserts a caret without opening the menu on a single click', () => {
     const { dom, cells } = createWidget()
     act(() => {
       cells[0].dispatchEvent(
@@ -182,19 +192,16 @@ describe('TabularWidget', () => {
     expect(input).not.toBeNull()
     expect(document.activeElement).toBe(input)
     expect(input?.textContent).toBe('first')
-    expect(cells[0].classList.contains('selected')).toBe(true)
-    expect(
-      dom.querySelector<HTMLElement>('.table-generator-floating-toolbar')
-        ?.hidden
-    ).toBe(false)
-    expect(
-      dom.querySelector('#table-generator-borders-dropdown')
-    ).not.toBeNull()
+    expect(cells[0].classList.contains('selected')).toBe(false)
+    expect(dom.querySelector('[role="menu"]')).toBeNull()
   })
 
-  it.each(['Escape', 'Tab'])(
+  it.each([
+    ['Escape', true],
+    ['Tab', false],
+  ])(
     'restores rendered cell content after %s exits editing',
-    key => {
+    (key, selected) => {
       const { cells } = createWidget('$x^2$')
       act(() => {
         cells[0].dispatchEvent(
@@ -213,8 +220,36 @@ describe('TabularWidget', () => {
       })
       expect(cells[0].querySelector('.cm-editor')).toBeNull()
       expect(cells[0].querySelector('.table-generator-cell-render')).not.toBeNull()
+      expect(cells[0].classList.contains('selected')).toBe(selected)
+      expect(cells[1].querySelector('.cm-editor') !== null).toBe(!selected)
     }
   )
+
+  it.each([
+    ['Enter', 'first'],
+    ['k', 'k'],
+  ])('starts editing a selected cell with %s without typing it twice', (key, text) => {
+    const { cells } = createWidget()
+    act(() => {
+      cells[0].dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true, button: 0 })
+      )
+      cells[0].dispatchEvent(
+        new MouseEvent('mouseup', { bubbles: true, button: 0 })
+      )
+    })
+    act(() => {
+      cells[0]
+        .querySelector('.cm-content')!
+        .dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
+    })
+    const event = new KeyboardEvent('keydown', { key, cancelable: true })
+    act(() => {
+      window.dispatchEvent(event)
+    })
+    expect(event.defaultPrevented).toBe(true)
+    expect(cells[0].querySelector('.cm-content')?.textContent).toBe(text)
+  })
 
   it('restores rendered cell content after blur', () => {
     const { cells } = createWidget('$x^2$')
@@ -412,11 +447,12 @@ describe('TabularWidget', () => {
         })
       )
     })
-    dom
-      .querySelector<HTMLButtonElement>(
-        '#table-generator-remove-column-row'
-      )!
-      .click()
+    openMenu(secondColumnSelector)
+    act(() => {
+      dom
+        .querySelector<HTMLButtonElement>('#table-generator-remove-column')!
+        .click()
+    })
 
     expect(Array.isArray(transaction!.changes)).toBe(true)
     const nextState = state.update({
@@ -448,8 +484,8 @@ describe('TabularWidget', () => {
     act(() => widget.destroy(dom))
   })
 
-  it('moves a caption above and below through the toolbar', () => {
-    const moveThroughToolbar = (
+  it('moves a caption above and below through the menu', () => {
+    const moveThroughMenu = (
       source: string,
       target: 'above' | 'below'
     ) => {
@@ -502,6 +538,9 @@ describe('TabularWidget', () => {
           .dispatchEvent(
             new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' })
           )
+      })
+      openMenu(cell)
+      act(() => {
         dom
           .querySelector<HTMLButtonElement>(
             '#table-generator-caption-dropdown'
@@ -527,17 +566,17 @@ A\\
 \end{tabular}
 \caption{A caption}
 \end{table}`
-    const above = moveThroughToolbar(below, 'above')
+    const above = moveThroughMenu(below, 'above')
     expect(above.indexOf('\\caption')).toBeLessThan(
       above.indexOf('\\begin{tabular}')
     )
-    const movedBelow = moveThroughToolbar(above, 'below')
+    const movedBelow = moveThroughMenu(above, 'below')
     expect(movedBelow.indexOf('\\caption')).toBeGreaterThan(
       movedBelow.indexOf('\\end{tabular}')
     )
   })
 
-  it('opens the table toolbar menu popups', () => {
+  it('opens the table menu and its submenus', () => {
     const { dom, cells } = createWidget()
     act(() => {
       cells[0].dispatchEvent(
@@ -559,6 +598,7 @@ A\\
       )
     })
 
+    openMenu(cells[0])
     act(() => {
       dom
         .querySelector<HTMLButtonElement>(
@@ -570,18 +610,13 @@ A\\
       dom.querySelector('#table-generator-borders-fully-bordered')
     ).not.toBeNull()
 
-    act(() => {
-      dom
-        .querySelector<HTMLButtonElement>('#table-generator-add-dropdown')!
-        .click()
-    })
     expect(
       dom.querySelector('#table-generator-insert-column-left')
     ).not.toBeNull()
     expect(dom.querySelector('#table-generator-insert-row-below')).not.toBeNull()
   })
 
-  it('runs toolbar menu commands', () => {
+  it('runs menu commands', () => {
     const { dom, cells, dispatches } = createWidget()
     act(() => {
       cells[0].dispatchEvent(
@@ -598,6 +633,7 @@ A\\
         new MouseEvent('mouseup', { bubbles: true, button: 0, clientX: 10 })
       )
     })
+    openMenu(cells[0])
     act(() => {
       dom
         .querySelector<HTMLButtonElement>(
@@ -616,7 +652,7 @@ A\\
       .toBe(true)
   })
 
-  it('does not show a help button in the table toolbar', () => {
+  it('does not show a help button in the table', () => {
     const { dom, cells } = createWidget()
     act(() => {
       cells[0].dispatchEvent(
@@ -639,6 +675,7 @@ A\\
           new MouseEvent('mousedown', { bubbles: true, button: 0 })
         )
     })
+    openMenu(dom.querySelector('[data-column-selector="0"]')!)
     act(() => {
       dom.querySelector<HTMLButtonElement>('#format_text_wrap')!.click()
     })
@@ -651,7 +688,7 @@ A\\
     expect(dispatches).toHaveLength(0)
   })
 
-  it('runs the merge toolbar button when its selection is valid', () => {
+  it('runs the merge command when its selection is valid', () => {
     const { dom, cells, dispatches } = createWidget()
     act(() => {
       cells[0].dispatchEvent(
@@ -672,6 +709,7 @@ A\\
         new MouseEvent('mouseup', { bubbles: true, button: 0, clientX: 10 })
       )
     })
+    openMenu(cells[1])
     const merge = dom.querySelector<HTMLButtonElement>(
       '#table-generator-merge-cells'
     )!

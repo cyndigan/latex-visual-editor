@@ -9,7 +9,7 @@ export type SelectionContextValue = {
   selectColumn(column: number, extend: boolean): void
   pointerDown(event: React.MouseEvent, row: number, from: number, to: number): void
   pointerMove(event: React.MouseEvent, row: number, from: number): void
-  pointerUp(row: number, cellIndex: number, source: string): void
+  pointerUp(event: React.MouseEvent, row: number, cellIndex: number, source: string): void
   dispatchCommand(command: () => void): void
 }
 

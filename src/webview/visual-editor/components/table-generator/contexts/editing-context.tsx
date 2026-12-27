@@ -1,19 +1,42 @@
 import { createContext, useContext } from 'react'
 
+/** An offset, or the first or last line at a horizontal position. */
+export type CaretPosition = number | { x: number; line: 'first' | 'last' }
+
+export type CellDirection =
+  | 'next'
+  | 'previous'
+  | 'below'
+  | 'left'
+  | 'right'
+  | 'up'
+  | 'down'
+
+/** Something to do once the current edit is part of the document. */
+export type TableAction =
+  | { type: 'edit'; row: number; column: number; caret?: CaretPosition }
+  | { type: 'menu'; x: number; y: number }
+
 export type EditingCell = {
   row: number
   cellIndex: number
   content: string
   initial: string
   wrapper?: { prefix: string; suffix: string }
+  /** Where the caret starts, if not at the end. */
+  caret?: CaretPosition
 }
 
 export type EditingContextValue = {
   editing: EditingCell | null
-  startEditing(row: number, cellIndex: number, source: string, initial?: string): void
+  startEditing(row: number, cellIndex: number, source: string, initial?: string, caret?: CaretPosition): void
   updateDraft(content: string): void
-  commitEditing(restoreFocus?: boolean): void
+  commitEditing(highlight?: boolean): void
   cancelEditing(): void
+  /** Moves the caret to another cell. Returns false if there is none. */
+  leaveCell(direction: CellDirection, x?: number): boolean
+  /** Commits the current edit and then runs an action. */
+  requestAction(action: TableAction): void
 }
 
 export const EditingContext = createContext<EditingContextValue | null>(null)

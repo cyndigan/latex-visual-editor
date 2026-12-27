@@ -3,6 +3,7 @@ import { loadMathJax } from '../../../mathjax/load-mathjax'
 import type { CellData, ColumnDefinition } from './table-model'
 import { renderTableCellContent } from './rich-content'
 import { CellInput } from './cell-input'
+import { TableSelection } from './table-selection'
 import { useTableContext } from './contexts/table-context'
 import { useTableSelection } from './contexts/selection-context'
 import { useTableEditing } from './contexts/editing-context'
@@ -37,7 +38,9 @@ export function Cell({
     editingState.editing?.row === rowIndex &&
     editingState.editing.cellIndex === cellIndex
   const selected = Boolean(
-    selectionState.selection?.contains(rowIndex, fromColumn, parsed.table)
+    selectionState.selection &&
+      !selectionState.selection.caret &&
+      selectionState.selection.contains(rowIndex, fromColumn, parsed.table)
   )
   const bounds = selectionState.selection?.normalized()
 
@@ -64,6 +67,7 @@ export function Cell({
     if (
       !editing &&
       !selectionState.dragging &&
+      !selectionState.selection?.caret &&
       selectionState.selection?.to.row === rowIndex &&
       fromColumn <= selectionState.selection.to.cell &&
       toColumn >= selectionState.selection.to.cell
@@ -110,11 +114,30 @@ export function Cell({
       onMouseDown={event => {
         if (!editing) selectionState.pointerDown(event, rowIndex, fromColumn, toColumn)
       }}
+      onContextMenu={event => {
+        event.preventDefault()
+        if (
+          !selectionState.selection?.contains(rowIndex, fromColumn, parsed.table)
+        ) {
+          selectionState.setSelection(
+            new TableSelection(
+              { row: rowIndex, cell: fromColumn },
+              { row: rowIndex, cell: toColumn }
+            )
+          )
+        }
+        editingState.requestAction({
+          type: 'menu',
+          x: event.clientX,
+          y: event.clientY,
+        })
+      }}
+      data-column={fromColumn}
       onMouseMove={event => {
         if (!editing) selectionState.pointerMove(event, rowIndex, fromColumn)
       }}
-      onMouseUp={() => {
-        if (!editing) selectionState.pointerUp(rowIndex, cellIndex, cell.content.trim())
+      onMouseUp={event => {
+        if (!editing) selectionState.pointerUp(event, rowIndex, cellIndex, cell.content.trim())
       }}
     >
       {editing ? (

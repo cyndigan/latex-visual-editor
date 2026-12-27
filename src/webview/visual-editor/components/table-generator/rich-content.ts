@@ -1,6 +1,7 @@
 import { EditorState } from '@codemirror/state'
 import { parser } from '../../lezer-latex/latex.mjs'
 import { typesetNodeIntoElement } from '../../extensions/visual/utils/typeset-content'
+import { recordSourceOffset } from '../../extensions/visual/utils/source-position'
 import { generateTable, validateParsedTable, type ParsedTableData } from './utils'
 
 export type TabularWrapper = {
@@ -32,7 +33,12 @@ export function unwrapSingleTabular(source: string): TabularWrapper | null {
   return wrapper
 }
 
-export function renderTableCellContent(source: string, element: HTMLElement) {
+/** @param base The source offset of `source`, for finding clicked positions */
+export function renderTableCellContent(
+  source: string,
+  element: HTMLElement,
+  base = 0
+) {
   element.replaceChildren()
   const tree = parser.parse(source)
   const state = EditorState.create({ doc: source })
@@ -44,7 +50,7 @@ export function renderTableCellContent(source: string, element: HTMLElement) {
       try {
         const parsed = generateTable(nodeRef.node, state)
         if (!validateParsedTable(parsed)) return
-        renderStaticTable(parsed, element)
+        renderStaticTable(parsed, element, base)
         nested = true
         return false
       } catch {
@@ -53,11 +59,20 @@ export function renderTableCellContent(source: string, element: HTMLElement) {
     },
   })
   if (!nested) {
-    typesetNodeIntoElement(tree.topNode, element, source.substring.bind(source))
+    typesetNodeIntoElement(
+      tree.topNode,
+      element,
+      source.substring.bind(source),
+      base
+    )
   }
 }
 
-function renderStaticTable(parsed: ParsedTableData, element: HTMLElement) {
+function renderStaticTable(
+  parsed: ParsedTableData,
+  element: HTMLElement,
+  base: number
+) {
   const table = document.createElement('table')
   table.className = 'latex-visual-table latex-visual-nested-table'
   for (const row of parsed.table.rows) {
@@ -65,7 +80,8 @@ function renderStaticTable(parsed: ParsedTableData, element: HTMLElement) {
     for (const cell of row.cells) {
       const td = tr.insertCell()
       td.colSpan = cell.multiColumn?.columnSpan ?? 1
-      renderTableCellContent(cell.content, td)
+      recordSourceOffset(td, base + cell.from)
+      renderTableCellContent(cell.content, td, base + cell.from)
     }
   }
   element.append(table)

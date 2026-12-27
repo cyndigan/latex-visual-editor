@@ -55,7 +55,8 @@ export const skipPreambleWithCursor = (
 
     const escapeFromPreamble = () => {
       const preamble = view.state.field(field, false)?.preamble
-      if (preamble) {
+      // A document fragment, such as a table cell, has no preamble to skip.
+      if (preamble && preamble.to > 0) {
         escapeFromAtomicRanges(
           EditorSelection.create([EditorSelection.cursor(preamble.to + 1)]),
           true

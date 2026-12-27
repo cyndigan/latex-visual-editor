@@ -18,6 +18,8 @@ export type TableContextValue = {
   tabularNode: SyntaxNode
   tableNode: SyntaxNode | null
   directTableChild: boolean
+  /** The source of the table environment, or else of the tabular. */
+  content: string
 }
 
 const TableContext = createContext<TableContextValue | null>(null)

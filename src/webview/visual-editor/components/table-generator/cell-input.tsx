@@ -9,7 +9,11 @@ import { overleafKeymap } from '../../extensions/visual/visual-keymap'
 import { visualHighlightStyle, visualTheme } from '../../extensions/visual/visual-theme'
 import { editorTheme, themeClassHighlighter } from '../../themes/cm6'
 import { withinFormattingCommand } from '../../utils/tree-operations/formatting'
-import { useTableEditing } from './contexts/editing-context'
+import {
+  useTableEditing,
+  type CaretPosition,
+  type CellDirection,
+} from './contexts/editing-context'
 
 const filterInput = (value: string) =>
   value
@@ -17,16 +21,56 @@ const filterInput = (value: string) =>
     .replace(/(^|[^\\])%/g, '$1\\%')
     .replaceAll('\\\\', '')
 
+function caretOffset(editor: EditorView, caret?: CaretPosition): number {
+  const { length } = editor.state.doc
+  if (caret === undefined) return length
+  if (typeof caret === 'number') return Math.min(caret, length)
+  const line = editor.coordsAtPos(caret.line === 'first' ? 0 : length)
+  if (!line) return length
+  const y = (line.top + line.bottom) / 2
+  return editor.posAtCoords({ x: caret.x, y }, false)
+}
+
 export function CellInput() {
-  const { editing, updateDraft, commitEditing, cancelEditing } =
+  const { editing, updateDraft, commitEditing, cancelEditing, leaveCell } =
     useTableEditing()
   const ref = useRef<HTMLDivElement>(null)
-  const callbacks = useRef({ updateDraft, commitEditing, cancelEditing })
-  callbacks.current = { updateDraft, commitEditing, cancelEditing }
+  const callbacks = useRef({
+    updateDraft,
+    commitEditing,
+    cancelEditing,
+    leaveCell,
+  })
+  callbacks.current = { updateDraft, commitEditing, cancelEditing, leaveCell }
 
   useLayoutEffect(() => {
     const host = ref.current
     if (!host || !editing) return
+    // Once the caret has left, losing focus must not end the next edit.
+    let left = false
+    const leave = (direction: CellDirection, x?: number) => {
+      left = true
+      left = callbacks.current.leaveCell(direction, x)
+      return true
+    }
+    const leaveAtEdge =
+      (direction: 'left' | 'right') =>
+      ({ state }: EditorView) => {
+        const { main } = state.selection
+        const edge = direction === 'left' ? 0 : state.doc.length
+        return main.empty && main.head === edge && leave(direction)
+      }
+    const leaveFromLine =
+      (direction: 'up' | 'down') =>
+      (editor: EditorView) => {
+        const { main } = editor.state.selection
+        const next = editor.moveVertically(main, direction === 'down')
+        const current = editor.coordsAtPos(main.head, main.assoc || 1)
+        const target = editor.coordsAtPos(next.head, next.assoc || 1)
+        const staysOnLine =
+          !current || !target || Math.abs(current.top - target.top) < 2
+        return main.empty && staysOnLine && leave(direction, current?.left)
+      }
     const editor = new EditorView({
       state: EditorState.create({
         doc: editing.content,
@@ -45,11 +89,22 @@ export function CellInput() {
           overleafKeymap,
           keymap.of([
             { key: 'Escape', run: () => { callbacks.current.cancelEditing(); return true } },
-            { key: 'Tab', run: () => { callbacks.current.commitEditing(); return true } },
+            {
+              key: 'Tab',
+              run: () => leave('next'),
+              shift: () => leave('previous'),
+            },
+            { key: 'Enter', run: () => leave('below') },
+            { key: 'ArrowLeft', run: leaveAtEdge('left') },
+            { key: 'ArrowRight', run: leaveAtEdge('right') },
+            { key: 'ArrowUp', run: leaveFromLine('up') },
+            { key: 'ArrowDown', run: leaveFromLine('down') },
           ]),
           EditorView.lineWrapping,
           EditorView.domEventHandlers({
-            blur: () => callbacks.current.commitEditing(false),
+            blur: () => {
+              if (!left) callbacks.current.commitEditing()
+            },
           }),
           EditorView.updateListener.of(update => {
             if (update.docChanged || update.selectionSet) {
@@ -64,7 +119,10 @@ export function CellInput() {
               )
             }
             if (!update.docChanged) return
-            const content = filterInput(update.state.doc.toString())
+            // A nested table needs its own separators.
+            const content = editing.wrapper
+              ? update.state.doc.toString()
+              : filterInput(update.state.doc.toString())
             if (content !== update.state.doc.toString()) {
               update.view.dispatch({ changes: { from: 0, to: update.state.doc.length, insert: content } })
             } else {
@@ -76,7 +134,7 @@ export function CellInput() {
       parent: host,
     })
     editor.focus()
-    editor.dispatch({ selection: { anchor: editing.content.length } })
+    editor.dispatch({ selection: { anchor: caretOffset(editor, editing.caret) } })
     return () => editor.destroy()
   }, [])
 
