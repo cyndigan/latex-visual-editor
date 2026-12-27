@@ -246,7 +246,9 @@ export function insertRow(
     ? (beforeClosingLine ?? positions.rowPositions[maxY].to)
     : positions.rowPositions[minY].from
   const needsInitialBreak =
-    below && positions.rowSeparators.length === table.rows.length - 1
+    below &&
+    maxY === table.rows.length - 1 &&
+    positions.rowSeparators.length === table.rows.length - 1
       ? '\\\\'
       : ''
   const initialBorder =
