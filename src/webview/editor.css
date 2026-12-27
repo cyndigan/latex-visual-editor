@@ -179,6 +179,11 @@ body {
   position: relative;
 }
 
+.latex-visual-table.latex-visual-lines td {
+  min-width: 0;
+  padding: 0;
+}
+
 .table-generator-cell-render {
   min-height: 1.5em;
   white-space: pre-wrap;

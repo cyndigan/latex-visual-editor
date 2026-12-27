@@ -1,3 +1,4 @@
+import { selectAll } from '@codemirror/commands'
 import { EditorState } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { useLayoutEffect, useRef } from 'react'
@@ -9,6 +10,7 @@ import { overleafKeymap } from '../../extensions/visual/visual-keymap'
 import { visualHighlightStyle, visualTheme } from '../../extensions/visual/visual-theme'
 import { editorTheme, themeClassHighlighter } from '../../themes/cm6'
 import { withinFormattingCommand } from '../../utils/tree-operations/formatting'
+import { lineBreakAt } from './cell-lines'
 import {
   useTableEditing,
   type CaretPosition,
@@ -71,6 +73,23 @@ export function CellInput() {
           !current || !target || Math.abs(current.top - target.top) < 2
         return main.empty && staysOnLine && leave(direction, current?.left)
       }
+    const breakLine = (editor: EditorView) => {
+      const { main } = editor.state.selection
+      if (!editing.lineStyle) {
+        editor.dispatch(editor.state.replaceSelection('\n'))
+        return true
+      }
+      const text = editor.state.doc.toString()
+      const { from, insert, cursor } = lineBreakAt(text, main.head)
+      editor.dispatch({
+        changes: main.empty
+          ? { from, insert }
+          : { from: main.from, to: main.to, insert: '\n' },
+        selection: { anchor: main.empty ? cursor : main.from + 1 },
+        userEvent: 'input',
+      })
+      return true
+    }
     const editor = new EditorView({
       state: EditorState.create({
         doc: editing.content,
@@ -94,7 +113,8 @@ export function CellInput() {
               run: () => leave('next'),
               shift: () => leave('previous'),
             },
-            { key: 'Enter', run: () => leave('below') },
+            { key: 'Mod-a', run: selectAll },
+            { key: 'Enter', run: breakLine, shift: breakLine },
             { key: 'ArrowLeft', run: leaveAtEdge('left') },
             { key: 'ArrowRight', run: leaveAtEdge('right') },
             { key: 'ArrowUp', run: leaveFromLine('up') },
@@ -120,7 +140,7 @@ export function CellInput() {
             }
             if (!update.docChanged) return
             // A nested table needs its own separators.
-            const content = editing.wrapper
+            const content = !editing.lineStyle
               ? update.state.doc.toString()
               : filterInput(update.state.doc.toString())
             if (content !== update.state.doc.toString()) {

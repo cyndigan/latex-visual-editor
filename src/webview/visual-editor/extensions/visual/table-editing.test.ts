@@ -68,15 +68,25 @@ C & D \\
 \end{tabular}
 `
 
-  it('moves between cells with Tab and Enter', () => {
+  it('moves between cells with Tab', () => {
     open(table)
     click(0)
     press('Tab')
     expect(editedCell()).toBe(1)
-    press('Enter')
-    expect(editedCell()).toBe(3)
-    press('Tab', true)
+    press('Tab')
     expect(editedCell()).toBe(2)
+    press('Tab', true)
+    expect(editedCell()).toBe(1)
+    expect(view.state.doc.toString()).toBe(table)
+  })
+
+  it('adds a line to the cell with Enter', () => {
+    open(table)
+    click(0)
+    press('Enter')
+    expect(editedCell()).toBe(0)
+    press('Tab')
+    // Nothing was typed on the new line, so nothing changes.
     expect(view.state.doc.toString()).toBe(table)
   })
 

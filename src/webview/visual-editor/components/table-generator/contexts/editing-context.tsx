@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { CellLineStyle } from '../cell-lines'
 
 /** An offset, or the first or last line at a horizontal position. */
 export type CaretPosition = number | { x: number; line: 'first' | 'last' }
@@ -6,7 +7,6 @@ export type CaretPosition = number | { x: number; line: 'first' | 'last' }
 export type CellDirection =
   | 'next'
   | 'previous'
-  | 'below'
   | 'left'
   | 'right'
   | 'up'
@@ -22,7 +22,10 @@ export type EditingCell = {
   cellIndex: number
   content: string
   initial: string
-  wrapper?: { prefix: string; suffix: string }
+  /** How the edited lines are written back. */
+  lineStyle?: CellLineStyle
+  /** The content when editing started. */
+  original: string
   /** Where the caret starts, if not at the end. */
   caret?: CaretPosition
 }

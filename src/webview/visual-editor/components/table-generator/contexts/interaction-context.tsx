@@ -14,6 +14,7 @@ import {
 import { TableSelection } from '../table-selection'
 import { typesetSourcePosition } from '../../../extensions/visual/utils/source-position'
 import { unwrapSingleTabular } from '../rich-content'
+import { fromCellText, toCellText } from '../cell-lines'
 import {
   deleteTableSelectionChanges,
   pasteTableChanges,
@@ -159,10 +160,11 @@ export function TableInteractionProvider({
     if (highlight && !pointerStart && !exitOnMouseUp.current) {
       highlightEditedCell()
     }
-    const content = current.wrapper
-      ? `${current.wrapper.prefix}${current.content}${current.wrapper.suffix}`
+    if (view.state.readOnly || current.content === current.original) return
+    const content = current.lineStyle
+      ? fromCellText(current.content, current.lineStyle)
       : current.content
-    if (view.state.readOnly || content === current.initial) return
+    if (content === current.initial) return
     const position = parsed.cellPositions[current.row]?.[current.cellIndex]
     if (!position) return
     keepExpanded()
@@ -198,23 +200,46 @@ export function TableInteractionProvider({
       if (view.state.readOnly) return
       if (editingRef.current) commitEditing()
       const wrapper = unwrapSingleTabular(source)
-      const content = initial === source ? (wrapper?.content ?? source) : initial
-      const next = {
-        row,
-        cellIndex,
-        content,
-        initial: source,
-        wrapper: wrapper
-          ? { prefix: wrapper.prefix, suffix: wrapper.suffix }
-          : undefined,
-        caret:
-          typeof caret !== 'number'
-            ? caret
-            : Math.max(0, caret - (wrapper?.prefix.length ?? 0)),
-      }
       const column = model.rows[row].cells
         .slice(0, cellIndex)
         .reduce((sum, cell) => sum + (cell.multiColumn?.columnSpan ?? 1), 0)
+      // A nested tabular with several columns is edited as it is written.
+      const isTable = Boolean(wrapper && /(^|[^\\])&/.test(wrapper.content))
+      const cellText = toCellText(wrapper?.content ?? source)
+      const text = isTable ? wrapper!.content : cellText.text
+      const specification =
+        model.rows[row].cells[cellIndex].multiColumn?.columns.specification[0] ??
+        model.columns[column]
+      const next: EditingCell = {
+        row,
+        cellIndex,
+        content: initial === source ? text : initial,
+        original: text,
+        initial: source,
+        lineStyle:
+          isTable
+            ? undefined
+            : {
+                paragraph:
+                  specification.isParagraphColumn ||
+                  specification.content.includes('X'),
+                alignment: specification.alignment,
+                wrapper: wrapper
+                  ? { prefix: wrapper.prefix, suffix: wrapper.suffix }
+                  : undefined,
+              },
+        caret:
+          typeof caret !== 'number'
+            ? caret
+            : isTable
+              ? Math.max(0, caret - wrapper!.prefix.length)
+              : cellText.offset(caret - (wrapper?.prefix.length ?? 0)),
+      }
+      // Content that stays a table keeps its surroundings.
+      if (isTable) {
+        next.lineStyle = undefined
+        next.original = `${wrapper!.prefix}${text}${wrapper!.suffix}`
+      }
       const bounds = model.getCellBoundaries(row, column)
       setSelection(
         new TableSelection(
@@ -299,8 +324,6 @@ export function TableInteractionProvider({
       switch (direction) {
         case 'next':
           return to < lastColumn ? edit(row, to + 1) : edit(row + 1, 0)
-        case 'below':
-          return edit(row + 1, from)
         case 'previous':
           if (from > 0) return edit(row, from - 1)
           return row > 0 && edit(row - 1, lastColumn)

@@ -75,6 +75,8 @@ function renderStaticTable(
 ) {
   const table = document.createElement('table')
   table.className = 'latex-visual-table latex-visual-nested-table'
+  // A single column is a cell with several lines.
+  if (parsed.table.columns.length === 1) table.classList.add('latex-visual-lines')
   for (const row of parsed.table.rows) {
     const tr = table.insertRow()
     for (const cell of row.cells) {

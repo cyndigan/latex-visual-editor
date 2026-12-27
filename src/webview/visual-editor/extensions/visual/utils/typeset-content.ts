@@ -156,6 +156,12 @@ export function typesetNodeIntoElement(
           return false
         }
 
+        if (commandName === '\\newline') {
+          ancestor().append(document.createElement('br'))
+          from = childNode.to
+          return false
+        }
+
         const symbol = COMMAND_SUBSTITUTIONS.get(commandName)
         if (symbol) {
           ancestor().append(textNode(childNode.from, childNode.to, symbol))
