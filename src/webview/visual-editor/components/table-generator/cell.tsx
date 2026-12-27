@@ -138,7 +138,6 @@ export function Cell({
           y: event.clientY,
         })
       }}
-      data-column={fromColumn}
       onMouseMove={event => {
         selectionState.pointerMove(event, rowIndex, fromColumn)
       }}

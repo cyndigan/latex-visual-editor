@@ -385,31 +385,6 @@ export function TableInteractionProvider({
     [leaveTable, model, requestAction]
   )
 
-  const selectRow = useCallback(
-    (row: number, extend: boolean) =>
-      setSelection(
-        selectionState
-          ? selectionState.selectRow(row, extend, model)
-          : new TableSelection(
-              { row, cell: 0 },
-              { row, cell: model.columns.length - 1 }
-            )
-      ),
-    [model, selectionState, setSelection]
-  )
-  const selectColumn = useCallback(
-    (column: number, extend: boolean) =>
-      setSelection(
-        selectionState
-          ? selectionState.selectColumn(column, extend, model)
-          : new TableSelection(
-              { row: 0, cell: column },
-              { row: model.rows.length - 1, cell: column }
-            )
-      ),
-    [model, selectionState, setSelection]
-  )
-
   const pointerDown = useCallback(
     (
       event: React.MouseEvent,
@@ -842,15 +817,12 @@ export function TableInteractionProvider({
       selection: selectionState,
       dragging,
       setSelection,
-      selectRow,
-      selectColumn,
       pointerDown,
       pointerMove,
       pointerUp,
       dispatchCommand,
     }),
-    [selectionState, dragging, setSelection, selectRow, selectColumn,
-      pointerDown, pointerMove, pointerUp, dispatchCommand]
+    [selectionState, dragging, setSelection, pointerDown, pointerMove, pointerUp, dispatchCommand]
   )
   const editingValue = useMemo<EditingContextValue>(
     () => ({

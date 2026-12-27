@@ -5,8 +5,6 @@ export type SelectionContextValue = {
   selection: TableSelection | null
   dragging: boolean
   setSelection(next: TableSelection | null): void
-  selectRow(row: number, extend: boolean): void
-  selectColumn(column: number, extend: boolean): void
   pointerDown(event: React.MouseEvent, row: number, from: number, to: number, inEditor?: boolean): void
   pointerMove(event: React.MouseEvent, row: number, from: number): void
   pointerUp(event: React.MouseEvent, row: number, cellIndex: number, source: string): void

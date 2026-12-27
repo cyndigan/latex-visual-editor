@@ -435,19 +435,22 @@ describe('TabularWidget', () => {
       state,
     } as never)
     document.body.append(dom)
-    const secondColumnSelector = dom.querySelector<HTMLTableCellElement>(
-      '[data-column-selector="1"]'
-    )!
-
+    const rows = dom.querySelectorAll('tbody tr')
+    const secondColumn = [rows[0], rows[rows.length - 1]].map(
+      row => row.querySelector('td:last-child')!
+    )
     act(() => {
-      secondColumnSelector.dispatchEvent(
-        new MouseEvent('mousedown', {
-          bubbles: true,
-          button: 0,
-        })
-      )
+      for (const [cell, type] of [
+        [secondColumn[0], 'mousedown'],
+        [secondColumn[1], 'mousemove'],
+        [secondColumn[1], 'mouseup'],
+      ] as const) {
+        cell.dispatchEvent(
+          new MouseEvent(type, { bubbles: true, button: 0, buttons: 1 })
+        )
+      }
     })
-    openMenu(secondColumnSelector)
+    openMenu(secondColumn[1])
     act(() => {
       dom
         .querySelector<HTMLButtonElement>('#table-generator-remove-column')!
@@ -668,14 +671,7 @@ A\\
 
   it('opens the width dialog without dispatching a document mutation', () => {
     const { dom, dispatches } = createWidget()
-    act(() => {
-      dom
-        .querySelector<HTMLElement>('[data-column-selector="0"]')!
-        .dispatchEvent(
-          new MouseEvent('mousedown', { bubbles: true, button: 0 })
-        )
-    })
-    openMenu(dom.querySelector('[data-column-selector="0"]')!)
+    openMenu(dom.querySelector('.table-generator-cell')!)
     act(() => {
       dom.querySelector<HTMLButtonElement>('#format_text_wrap')!.click()
     })

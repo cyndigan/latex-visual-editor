@@ -231,7 +231,7 @@ try {
   }
   await window.keyboard.press('Escape')
 
-  const firstColumn = frame.locator('[data-column-selector="0"]')
+  const firstColumn = cells.first()
   await openTableMenu(frame, firstColumn)
   await frame.locator('#format_text_wrap').hover()
   await frame.locator('#table-generator-wrap-text').click()
@@ -291,8 +291,9 @@ try {
   await waitForSourceText(fixture, '\\begin{tabular}{lc}', 15_000)
 
   const sourceBeforeColumnDelete = await readFile(fixture, 'utf8')
-  await frame.locator('[data-column-selector="1"]').click({ force: true })
-  await frame.locator('[data-column-selector="1"]').press('Delete')
+  // Drag down the second column to select all of it.
+  await selectRange(updatedCells.nth(1), updatedCells.nth(3))
+  await window.keyboard.press('Delete')
   const scrollTopBeforeUndo = await frame
     .locator('.cm-scroller')
     .evaluate(element => element.scrollTop)
@@ -360,6 +361,12 @@ async function openTableMenu(frame, target) {
   await frame
     .locator('.table-generator-context-menu')
     .waitFor({ state: 'visible', timeout: 5_000 })
+}
+
+async function selectRange(first, last) {
+  await first.dispatchEvent('mousedown', { bubbles: true, button: 0 })
+  await last.dispatchEvent('mousemove', { bubbles: true, buttons: 1 })
+  await last.dispatchEvent('mouseup', { bubbles: true, button: 0 })
 }
 
 async function selectCell(cell) {

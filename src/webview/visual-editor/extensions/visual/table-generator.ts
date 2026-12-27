@@ -8,8 +8,7 @@ export const tableGeneratorTheme = EditorView.baseTheme({
     '--table-generator-focus-border-color': '#5d7498',
     '--table-generator-inactive-border-color': 'rgba(255, 255, 255, 0.14)',
     '--table-generator-selected-background-color': '#ffffff2a',
-    '--table-generator-selector-background-color': '#777',
-    '--table-generator-selector-hover-color': '#3265b2',
+    '--table-generator-add-button-color': '#777',
     '--table-generator-toolbar-background': '#2c3645',
     '--table-generator-toolbar-button-active-background':
       'rgba(125, 125, 125, 0.4)',
@@ -48,9 +47,8 @@ export const tableGeneratorTheme = EditorView.baseTheme({
     '--table-generator-inactive-border-color': '#e4e4e4',
     '--table-generator-selected-background-color':
       'var(--vscode-editor-selectionBackground, rgba(0, 122, 204, 0.2))',
-    '--table-generator-selector-background-color':
+    '--table-generator-add-button-color':
       'var(--vscode-disabledForeground, #999)',
-    '--table-generator-selector-hover-color': '#3265b2',
     '--table-generator-toolbar-background': '#fff',
     '--table-generator-toolbar-button-active-background':
       'rgba(47, 58, 76, 0.16)',
@@ -85,7 +83,6 @@ export const tableGeneratorTheme = EditorView.baseTheme({
     position: 'relative',
     '--table-generator-inactive-border-width': '1px',
     '--table-generator-active-border-width': '1px',
-    '--table-generator-selector-handle-buffer': '12px',
     '--table-generator-focus-border-width': '2px',
     '--table-generator-focus-negative-border-width': '-2px',
   },
@@ -163,16 +160,6 @@ export const tableGeneratorTheme = EditorView.baseTheme({
     margin: '0 auto',
     cursor: 'text',
 
-    // Only as wide as the row handles.
-    '& > thead > tr > td:first-child': {
-      width: 'calc(var(--table-generator-selector-handle-buffer) + 8px)',
-      padding: '0',
-    },
-
-    '& tr:hover > .row-selector::after': {
-      opacity: '1',
-    },
-
     '& td': {
       padding: '0 0.25em',
       'vertical-align': 'top',
@@ -188,58 +175,6 @@ export const tableGeneratorTheme = EditorView.baseTheme({
       },
       '&.alignment-paragraph': {
         'text-align': 'justify',
-      },
-    },
-
-    '& .table-generator-selector-cell': {
-      padding: '0',
-      border: 'none !important',
-      position: 'relative',
-      cursor: 'pointer',
-
-      '&.row-selector': {
-        width: 'calc(var(--table-generator-selector-handle-buffer) + 8px)',
-
-        '&::after': {
-          width: '4px',
-          bottom: '4px',
-          height: 'calc(100% - 8px)',
-        },
-      },
-
-      '&.column-selector': {
-        height: 'calc(var(--table-generator-selector-handle-buffer) + 8px)',
-
-        '&::after': {
-          width: 'calc(100% - 8px)',
-          height: '4px',
-          right: '4px',
-        },
-      },
-
-      '&::after': {
-        content: '""',
-        display: 'block',
-        position: 'absolute',
-        bottom: '8px',
-        right: '8px',
-        width: 'calc(100% - 8px)',
-        height: 'calc(100% - 8px)',
-        'background-color': 'var(--table-generator-selector-background-color)',
-        'border-radius': '4px',
-        opacity: '0',
-      },
-
-      '&:hover::after, &.hovered::after, &.fully-selected::after': {
-        opacity: '1',
-      },
-
-      '&:hover::after': {
-        'background-color': 'var(--table-generator-selector-hover-color)',
-      },
-
-      '&.fully-selected::after': {
-        'background-color': 'var(--table-generator-selector-hover-color)',
       },
     },
   },
@@ -258,7 +193,7 @@ export const tableGeneratorTheme = EditorView.baseTheme({
     border: 'none',
     'border-radius': '4px',
     background: 'var(--table-generator-toolbar-button-hover-background)',
-    color: 'var(--table-generator-selector-background-color)',
+    color: 'var(--table-generator-add-button-color)',
     font: '14px/1 var(--vscode-font-family, sans-serif)',
     cursor: 'pointer',
     opacity: '0',
@@ -273,13 +208,13 @@ export const tableGeneratorTheme = EditorView.baseTheme({
       color: 'var(--table-generator-toolbar-button-color)',
     },
     '&.add-row': {
-      left: 'calc(var(--table-generator-selector-handle-buffer) + 8px)',
+      left: '0',
       right: '0',
       bottom: '0',
       height: '13px',
     },
     '&.add-column': {
-      top: 'calc(var(--table-generator-selector-handle-buffer) + 8px)',
+      top: '0',
       right: '-16px',
       bottom: '16px',
       width: '13px',

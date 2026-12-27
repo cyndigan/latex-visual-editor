@@ -90,24 +90,6 @@ export class TableSelection {
     }
   }
 
-  selectRow(row: number, extend: boolean, table: TableData): TableSelection {
-    return new TableSelection(
-      { row: extend ? this.from.row : row, cell: 0 },
-      { row, cell: table.columns.length - 1 }
-    ).explode(table)
-  }
-
-  selectColumn(
-    column: number,
-    extend: boolean,
-    table: TableData
-  ): TableSelection {
-    return new TableSelection(
-      { row: 0, cell: extend ? this.from.cell : column },
-      { row: table.rows.length - 1, cell: column }
-    ).explode(table)
-  }
-
   isRowSelected(row: number, table: TableData): boolean {
     const { minX, maxX, minY, maxY } = this.normalized()
     return (
