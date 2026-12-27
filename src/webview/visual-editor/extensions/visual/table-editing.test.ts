@@ -80,6 +80,24 @@ C & D \\
     expect(view.state.doc.toString()).toBe(table)
   })
 
+  it('selects cells when dragging from the cell being edited', () => {
+    open(table)
+    click(0)
+    act(() => {
+      const fire = (index: number, type: string, buttons: number) =>
+        cells()[index].dispatchEvent(
+          new MouseEvent(type, { bubbles: true, button: 0, buttons })
+        )
+      fire(0, 'mousedown', 1)
+      fire(1, 'mousemove', 1)
+      fire(1, 'mouseup', 0)
+    })
+    expect(editedCell()).toBe(-1)
+    expect(
+      cells().map(cell => cell.classList.contains('selected'))
+    ).toEqual([true, true, false, false])
+  })
+
   it('adds a line to the cell with Enter', () => {
     open(table)
     click(0)

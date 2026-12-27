@@ -112,7 +112,13 @@ export function Cell({
       tabIndex={rowIndex * rowLength + cellIndex + 1}
       className={classes}
       onMouseDown={event => {
-        if (!editing) selectionState.pointerDown(event, rowIndex, fromColumn, toColumn)
+        selectionState.pointerDown(
+          event,
+          rowIndex,
+          fromColumn,
+          toColumn,
+          editing
+        )
       }}
       onContextMenu={event => {
         event.preventDefault()
@@ -134,7 +140,7 @@ export function Cell({
       }}
       data-column={fromColumn}
       onMouseMove={event => {
-        if (!editing) selectionState.pointerMove(event, rowIndex, fromColumn)
+        selectionState.pointerMove(event, rowIndex, fromColumn)
       }}
       onMouseUp={event => {
         if (!editing) selectionState.pointerUp(event, rowIndex, cellIndex, cell.content.trim())

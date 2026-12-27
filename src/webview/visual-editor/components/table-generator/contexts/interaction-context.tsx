@@ -43,6 +43,8 @@ type PointerStart = {
   row: number
   fromColumn: number
   toColumn: number
+  /** Whether it started in the cell being edited, where dragging selects text. */
+  inEditor: boolean
 }
 
 type TableFormattingState = {
@@ -372,10 +374,18 @@ export function TableInteractionProvider({
   )
 
   const pointerDown = useCallback(
-    (event: React.MouseEvent, row: number, fromColumn: number, toColumn: number) => {
+    (
+      event: React.MouseEvent,
+      row: number,
+      fromColumn: number,
+      toColumn: number,
+      inEditor = false
+    ) => {
       if (event.button !== 0) return
-      event.preventDefault()
-      document.getSelection()?.removeAllRanges()
+      if (!inEditor) {
+        event.preventDefault()
+        document.getSelection()?.removeAllRanges()
+      }
       activeTable = wrapperRef.current
       pointerStart = {
         wrapper: wrapperRef.current,
@@ -384,8 +394,9 @@ export function TableInteractionProvider({
         row,
         fromColumn,
         toColumn,
+        inEditor,
       }
-      wrapperRef.current?.focus({ preventScroll: true })
+      if (!inEditor) wrapperRef.current?.focus({ preventScroll: true })
     },
     [wrapperRef]
   )
@@ -393,9 +404,13 @@ export function TableInteractionProvider({
     (event: React.MouseEvent, row: number, fromColumn: number) => {
       const start = pointerStart
       if (start?.wrapper !== wrapperRef.current || event.buttons !== 1) return
+      const sameCell = row === start.row && fromColumn === start.fromColumn
+      if (start.inEditor && sameCell) return
+      const leavesEditor = start.inEditor
+      start.inEditor = false
       if (!draggingRef.current) {
         const distance = Math.hypot(event.clientX - start.x, event.clientY - start.y)
-        if (distance < DRAG_THRESHOLD && row === start.row && fromColumn === start.fromColumn) {
+        if (distance < DRAG_THRESHOLD && sameCell) {
           return
         }
         draggingRef.current = true
@@ -415,6 +430,8 @@ export function TableInteractionProvider({
           { row, cell: fromColumn }
         )
       )
+      // Moving focus ends the edit and keeps the new selection.
+      if (leavesEditor) wrapperRef.current?.focus({ preventScroll: true })
     },
     [setSelection, wrapperRef]
   )
