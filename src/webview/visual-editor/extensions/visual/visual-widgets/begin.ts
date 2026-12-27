@@ -1,5 +1,8 @@
 import { EditorView, WidgetType } from '@codemirror/view'
-import { placeSelectionInsideBlock } from '../selection'
+import { syntaxTree } from '@codemirror/language'
+import type { SyntaxNode } from '@lezer/common'
+import { ancestorOfNodeWithType } from '../../../utils/tree-operations/ancestors'
+import { placeCaret, placeSelectionInsideBlock } from '../selection'
 
 export class BeginWidget extends WidgetType {
   destroyed = false
@@ -15,10 +18,42 @@ export class BeginWidget extends WidgetType {
 
     element.addEventListener('mouseup', event => {
       event.preventDefault()
-      view.dispatch(placeSelectionInsideBlock(view, event as MouseEvent))
+      const begin = ancestorOfNodeWithType(
+        syntaxTree(view.state).resolveInner(view.posAtDOM(element), 1),
+        'BeginEnv'
+      )
+      const position = begin && this.clickedPosition(view, element, begin, event)
+      if (typeof position === 'number') placeCaret(view, event, position)
+      else view.dispatch(placeSelectionInsideBlock(view, event))
     })
 
     return element
+  }
+
+  /** Maps a click on the displayed name to the environment name. */
+  clickedPosition(
+    _view: EditorView,
+    element: HTMLElement,
+    begin: SyntaxNode,
+    event: MouseEvent
+  ): number | null {
+    const group = begin.getChild('EnvNameGroup')
+    const from = group?.getChild('OpenBrace')?.to
+    const to = group?.getChild('CloseBrace')?.from
+    const text = element.querySelector('.ol-cm-environment-name')?.firstChild
+    if (from === undefined || to === undefined || !(text instanceof Text)) {
+      return null
+    }
+    const range = document.createRange()
+    let index = 0
+    for (; index < text.length; index++) {
+      range.setStart(text, index)
+      range.setEnd(text, index + 1)
+      const rect = range.getBoundingClientRect()
+      if (event.clientX <= rect.left + rect.width / 2) break
+    }
+    // The displayed name can differ from the environment name.
+    return from + Math.round((index / text.length) * (to - from))
   }
 
   eq(widget: BeginWidget) {

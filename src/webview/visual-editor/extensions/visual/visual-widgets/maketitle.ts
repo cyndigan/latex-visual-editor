@@ -2,7 +2,12 @@ import { EditorState } from '@codemirror/state'
 import { EditorView, WidgetType } from '@codemirror/view'
 import { SyntaxNode } from '@lezer/common'
 import { loadMathJax } from '../../../../mathjax/load-mathjax'
-import { selectNode } from '../utils/select-node'
+import { syntaxTree } from '@codemirror/language'
+import { placeCaret } from '../selection'
+import {
+  copySourceOffset,
+  typesetSourcePosition,
+} from '../utils/source-position'
 import { typesetNodeIntoElement } from '../utils/typeset-content'
 
 type Preamble = {
@@ -61,10 +66,13 @@ export class MakeTitleWidget extends WidgetType {
         view.state,
         this.preamble.title.node
       )
-      titleElement.addEventListener('mouseup', () => {
-        if (this.preamble.title) {
-          selectNode(view, this.preamble.title.node)
-        }
+      titleElement.addEventListener('mouseup', event => {
+        placeCaretInArgument(
+          view,
+          event,
+          titleElement,
+          findArguments(view.state, 'Title').at(-1)
+        )
       })
       element.append(titleElement)
 
@@ -87,6 +95,36 @@ export class MakeTitleWidget extends WidgetType {
       element.append(authorsElement)
     }
   }
+}
+
+/** Finds the current arguments, as the widget outlives edits before them. */
+function findArguments(state: EditorState, command: 'Title' | 'Author') {
+  const nodes: SyntaxNode[] = []
+  syntaxTree(state).iterate({
+    enter(nodeRef) {
+      if (!nodeRef.type.is(command)) return
+      const argument = nodeRef.node.getChild('TextArgument')
+      if (argument) nodes.push(argument)
+    },
+  })
+  return nodes
+}
+
+export function placeCaretInArgument(
+  view: EditorView,
+  event: MouseEvent,
+  element: HTMLElement,
+  argument: SyntaxNode | null | undefined
+) {
+  if (!argument || event.button !== 0) return
+  const source = view.state.sliceDoc(argument.from, argument.to)
+  const offset =
+    typesetSourcePosition(element, source, {
+      x: event.clientX,
+      y: event.clientY,
+    }) ?? 1
+  event.preventDefault()
+  placeCaret(view, event, argument.from + offset)
 }
 
 function isShallowEqualPreamble(a: Preamble, b: Preamble) {
@@ -124,13 +162,25 @@ function buildAuthorsElement(
   const authorsElement = document.createElement('div')
   authorsElement.classList.add('ol-cm-authors')
 
-  for (const { node } of authors) {
+  for (const [index, { node }] of authors.entries()) {
     const typesettedAuthors = document.createElement('div')
     typesetNodeIntoElement(node, typesettedAuthors, view.state)
 
-    let currentAuthor = document.createElement('div')
-    currentAuthor.classList.add('ol-cm-author')
-    authorsElement.append(currentAuthor)
+    const addAuthor = () => {
+      const author = document.createElement('div')
+      author.classList.add('ol-cm-author')
+      author.addEventListener('mouseup', event => {
+        placeCaretInArgument(
+          view,
+          event,
+          author,
+          findArguments(view.state, 'Author')[index]
+        )
+      })
+      authorsElement.append(author)
+      return author
+    }
+    let currentAuthor = addAuthor()
 
     while (typesettedAuthors.firstChild) {
       const child = typesettedAuthors.firstChild
@@ -138,18 +188,13 @@ function buildAuthorsElement(
         child instanceof HTMLElement &&
         child.classList.contains('ol-cm-command-and')
       ) {
-        currentAuthor = document.createElement('div')
-        currentAuthor.classList.add('ol-cm-author')
-        authorsElement.append(currentAuthor)
+        currentAuthor = addAuthor()
+        copySourceOffset(child, currentAuthor)
         child.remove()
       } else {
         currentAuthor.append(child)
       }
     }
-
-    currentAuthor.addEventListener('mouseup', () => {
-      selectNode(view, node)
-    })
   }
 
   return authorsElement

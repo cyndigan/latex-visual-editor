@@ -833,7 +833,8 @@ export const atomicDecorations = (options: Options) => {
                   widget: new MathWidget(
                     math.content,
                     math.displayMode,
-                    commandDefinitions
+                    commandDefinitions,
+                    math.pos - ancestorNode.from
                   ),
                   block: math.displayMode,
                 }).range(ancestorNode.from, ancestorNode.to)

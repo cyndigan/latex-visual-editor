@@ -22,7 +22,8 @@ export const parseMathContainer = (
   ancestorNode: SyntaxNode
 ): MathContainer | null => {
   // the content of the Math element, without braces
-  const innerContent = state.doc.sliceString(nodeRef.from, nodeRef.to).trim()
+  const rawContent = state.doc.sliceString(nodeRef.from, nodeRef.to)
+  const innerContent = rawContent.trim()
 
   if (!innerContent.length) {
     return null
@@ -31,7 +32,8 @@ export const parseMathContainer = (
   let content = innerContent
   let displayMode = false
   let passToMathJax = true
-  let pos = nodeRef.from
+  let pos =
+    nodeRef.from + rawContent.length - rawContent.trimStart().length
 
   if (ancestorNode.type.is('$Environment')) {
     const environmentName = getEnvironmentName(ancestorNode, state)

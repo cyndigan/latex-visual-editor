@@ -55,6 +55,7 @@ const mainVisualTheme = EditorView.theme({
       '0 max(calc((var(--content-width) - 95ch) / 2), calc(var(--content-width) * 0.08))', // max 95 characters per line
     fontFamily: 'var(--visual-font-family)',
     fontSize: 'var(--visual-font-size)',
+    cursor: 'text', // rendered widgets should feel like part of the text
   },
   '.cm-cursor-primary.cm-cursor-primary': {
     fontFamily: 'var(--visual-font-family)',
@@ -103,7 +104,6 @@ const mainVisualTheme = EditorView.theme({
   },
   '.ol-cm-title': {
     fontSize: '1.7em',
-    cursor: 'pointer',
     padding: '0.5em',
     lineHeight: 'calc(var(--line-height) * 5/6)',
     textWrap: 'balance',
@@ -115,7 +115,6 @@ const mainVisualTheme = EditorView.theme({
     flexWrap: 'wrap',
   },
   '.ol-cm-author': {
-    cursor: 'pointer',
     display: 'inline-block',
     minWidth: '150px',
   },

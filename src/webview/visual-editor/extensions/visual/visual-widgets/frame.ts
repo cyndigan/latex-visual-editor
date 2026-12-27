@@ -1,7 +1,10 @@
 import { EditorView, WidgetType } from '@codemirror/view'
 import { SyntaxNode } from '@lezer/common'
 import { loadMathJax } from '../../../../mathjax/load-mathjax'
-import { selectNode } from '../utils/select-node'
+import { syntaxTree } from '@codemirror/language'
+import { getEnvironmentArguments } from '../../../utils/tree-operations/environments'
+import { ancestorOfNodeWithType } from '../../../utils/tree-operations/ancestors'
+import { placeCaretInArgument } from './maketitle'
 import { typesetNodeIntoElement } from '../utils/typeset-content'
 
 export type Frame = {
@@ -29,8 +32,16 @@ export class FrameWidget extends WidgetType {
 
     const title = document.createElement('div')
     title.classList.add('ol-cm-frame-title', 'ol-cm-heading')
-    title.addEventListener('mouseup', () =>
-      selectNode(view, this.frame.title.node)
+    // Look arguments up when clicked, as the widget outlives edits before it.
+    const argument = (index: number) => {
+      const environment = ancestorOfNodeWithType(
+        syntaxTree(view.state).resolveInner(view.posAtDOM(element), 1),
+        '$Environment'
+      )
+      return environment && getEnvironmentArguments(environment)?.[index]
+    }
+    title.addEventListener('mouseup', event =>
+      placeCaretInArgument(view, event, title, argument(0))
     )
     typesetNodeIntoElement(this.frame.title.node, title, view.state)
     element.appendChild(title)
@@ -39,8 +50,8 @@ export class FrameWidget extends WidgetType {
       const subtitle = document.createElement('div')
       subtitle.classList.add('ol-cm-frame-subtitle', 'ol-cm-heading')
       typesetNodeIntoElement(this.frame.subtitle.node, subtitle, view.state)
-      subtitle.addEventListener('mouseup', () =>
-        selectNode(view, this.frame.subtitle!.node)
+      subtitle.addEventListener('mouseup', event =>
+        placeCaretInArgument(view, event, subtitle, argument(1))
       )
       element.appendChild(subtitle)
     }
