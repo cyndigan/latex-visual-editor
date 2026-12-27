@@ -45,6 +45,7 @@ import type {
 } from '../shared/messages'
 import { DocumentSync } from './documentSync'
 import { createStateWithHistory, matchingHistory, saveHistory } from './savedHistory'
+import type { ReferencePreview } from '../shared/references'
 import type { PreviewPath } from './adapters/previewPath'
 import { LaTeXLanguage } from './visual-editor/languages/latex/latex-language'
 import {
@@ -88,6 +89,7 @@ import { ancestorListType } from './visual-editor/extensions/toolbar/lists'
 import { withinFormattingCommand } from './visual-editor/utils/tree-operations/formatting'
 import { bracketMatching } from './visual-editor/extensions/bracket-matching'
 import { mathPreview } from './visual-editor/extensions/math-preview'
+import { referenceLinks } from './visual-editor/extensions/reference-links'
 import { autoPair } from './visual-editor/extensions/auto-pair'
 import {
   editorTheme,
@@ -120,6 +122,10 @@ declare const acquireVsCodeApi: () => VsCodeApi
 const vscode = acquireVsCodeApi()
 const resourceCache = new Map<string, PreviewPath | null>()
 const pendingResources = new Map<string, string>()
+const pendingReferences = new Map<
+  string,
+  (preview: ReferencePreview | null) => void
+>()
 const pendingImages = new Map<string, (path: string) => void>()
 
 let view: EditorView | undefined
@@ -312,6 +318,10 @@ window.addEventListener('message', event => {
       // Keep showing the current preview until the new one is available.
       message.paths.forEach(requestResource)
       break
+    case 'referenceDescribed':
+      pendingReferences.get(message.requestId)?.(message.preview)
+      pendingReferences.delete(message.requestId)
+      break
     case 'imageInserted': {
       const resolve = pendingImages.get(message.requestId)
       if (!resolve) break
@@ -431,6 +441,23 @@ function createEditor(
       autoPair,
       bracketMatching(),
       mathPreview,
+      referenceLinks({
+        describe: (kind, key) =>
+          new Promise(resolve => {
+            const requestId = requestIdFor('reference')
+            pendingReferences.set(requestId, resolve)
+            vscode.postMessage({
+              type: 'describeReference',
+              requestId,
+              kind,
+              key,
+            })
+          }),
+        open: (kind, key) =>
+          vscode.postMessage({ type: 'openReference', kind, key }),
+        reveal: position =>
+          revealReverseSyncSelection({ anchor: position, head: position }),
+      }),
       visualHighlightStyle,
       themeClassHighlighter,
       visualTheme,

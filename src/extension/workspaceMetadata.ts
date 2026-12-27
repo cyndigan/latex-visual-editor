@@ -1,6 +1,7 @@
 import * as path from 'node:path'
 import * as vscode from 'vscode'
 import type { WorkspaceMetadata } from '../shared/messages'
+import type { ReferenceKind } from '../shared/references'
 import { extractWorkspaceMetadata } from '../shared/workspaceMetadataParser'
 
 const EMPTY_METADATA: WorkspaceMetadata = {
@@ -24,6 +25,7 @@ export class WorkspaceMetadataIndex implements vscode.Disposable {
   private readonly watchers: vscode.FileSystemWatcher[] = []
   private metadata: WorkspaceMetadata = EMPTY_METADATA
   private bibliographyUris: vscode.Uri[] = []
+  private readonly referenceUris = new Map<string, vscode.Uri>()
   private refreshTimer: NodeJS.Timeout | undefined
 
   readonly onDidChange = this.emitter.event
@@ -53,6 +55,11 @@ export class WorkspaceMetadataIndex implements vscode.Disposable {
         .map(file => file.split(path.sep).join('/'))
         .sort((a, b) => a.localeCompare(b)),
     }
+  }
+
+  /** Returns the file that defines a label or citation key. */
+  findReference(kind: ReferenceKind, key: string): vscode.Uri | undefined {
+    return this.referenceUris.get(`${kind}:${key}`)
   }
 
   /**
@@ -85,7 +92,11 @@ export class WorkspaceMetadataIndex implements vscode.Disposable {
     const texContents = await readWorkspaceFiles(selectedTexFiles)
     const bibContents = await readWorkspaceFiles(selectedBibFiles)
 
-    this.metadata = extractWorkspaceMetadata(texContents, bibContents)
+    this.metadata = extractWorkspaceMetadata(
+      texContents.map(({ text }) => text),
+      bibContents.map(({ text }) => text)
+    )
+    this.indexReferences(texContents, bibContents)
     this.emitter.fire(this.metadata)
     return this.metadata
   }
@@ -97,6 +108,31 @@ export class WorkspaceMetadataIndex implements vscode.Disposable {
     if (this.refreshTimer) clearTimeout(this.refreshTimer)
     this.watchers.forEach(watcher => watcher.dispose())
     this.emitter.dispose()
+  }
+
+  private indexReferences(
+    texContents: WorkspaceFile[],
+    bibContents: WorkspaceFile[]
+  ): void {
+    this.referenceUris.clear()
+    const add = (kind: ReferenceKind, key: string, uri: vscode.Uri) => {
+      const id = `${kind}:${key}`
+      if (!this.referenceUris.has(id)) this.referenceUris.set(id, uri)
+    }
+    for (const { uri, text } of bibContents) {
+      const { citationKeys } = extractWorkspaceMetadata([], [text])
+      citationKeys.forEach(key => add('citation', key, uri))
+    }
+    for (const { uri, text } of texContents) {
+      extractWorkspaceMetadata([text], []).labels.forEach(label =>
+        add('label', label, uri)
+      )
+      for (const match of text.matchAll(
+        /\\bibitem(?:\[[^\]]*\])?\s*\{([^}]+)\}/g
+      )) {
+        add('citation', match[1].trim(), uri)
+      }
+    }
   }
 
   /**
@@ -111,15 +147,18 @@ export class WorkspaceMetadataIndex implements vscode.Disposable {
   }
 }
 
-async function readWorkspaceFiles(uris: vscode.Uri[]): Promise<string[]> {
-  const contents: string[] = []
+type WorkspaceFile = { uri: vscode.Uri; text: string }
+
+async function readWorkspaceFiles(
+  uris: vscode.Uri[]
+): Promise<WorkspaceFile[]> {
+  const contents: WorkspaceFile[] = []
   for (const uri of uris) {
     try {
       const stat = await vscode.workspace.fs.stat(uri)
       if (stat.size > MAX_INDEXED_FILE_BYTES) continue
-      contents.push(
-        new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))
-      )
+      const bytes = await vscode.workspace.fs.readFile(uri)
+      contents.push({ uri, text: new TextDecoder().decode(bytes) })
     } catch {
       // Files can disappear while a workspace refresh is in progress.
     }

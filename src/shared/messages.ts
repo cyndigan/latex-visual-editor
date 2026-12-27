@@ -1,3 +1,5 @@
+import type { ReferenceKind, ReferencePreview } from './references'
+
 export type WorkspaceMetadata = {
   labels: string[]
   citationKeys: string[]
@@ -87,6 +89,11 @@ export type HostToWebviewMessage =
     }
   | { type: 'resourcesChanged'; paths: string[] }
   | {
+      type: 'referenceDescribed'
+      requestId: string
+      preview: ReferencePreview | null
+    }
+  | {
       type: 'imageInserted'
       requestId: string
       path?: string
@@ -126,6 +133,13 @@ export type WebviewToHostMessage =
     }
   | { type: 'undo' | 'redo' }
   | { type: 'resolveResource'; requestId: string; path: string }
+  | {
+      type: 'describeReference'
+      requestId: string
+      kind: ReferenceKind
+      key: string
+    }
+  | { type: 'openReference'; kind: ReferenceKind; key: string }
   | {
       type: 'insertImage'
       requestId: string
