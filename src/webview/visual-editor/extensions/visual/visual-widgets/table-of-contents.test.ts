@@ -84,23 +84,23 @@ Text.
     view!.dom.querySelector<HTMLButtonElement>('.ol-cm-toc-entry')!.click()
 
     const line = view!.state.doc.lineAt(view!.state.selection.main.head)
-    expect(line.text).toBe('Text.')
+    expect(line.text).toBe('\\section{Typography and \\textbf{Dummy} Text}')
+    expect(view!.state.selection.main.head).toBe(line.to)
     expect(
       view!.dom.querySelector('.cm-reverse-synctex-highlight')?.textContent
     ).toContain('Typography')
   })
 
-  it('leaves a following environment rendered', () => {
+  it('stays on the heading line when text follows it', () => {
     createView(String.raw`Intro.
 \tableofcontents
-\section{Tables}
-\begin{table}
-\end{table}`)
+\section{Typography}
+Inline text.`)
 
     view!.dom.querySelector<HTMLButtonElement>('.ol-cm-toc-entry')!.click()
 
     const line = view!.state.doc.lineAt(view!.state.selection.main.head)
-    expect(line.text).toBe('\\section{Tables}')
+    expect(line.text).toBe('\\section{Typography}')
   })
 
   it('shows the command while the caret is on it', () => {
