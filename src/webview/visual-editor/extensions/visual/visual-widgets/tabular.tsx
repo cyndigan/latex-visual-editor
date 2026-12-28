@@ -9,9 +9,12 @@ import {
   type ParsedTableData,
 } from '../../../components/table-generator/utils'
 
+import { restoreCursor } from '../../../utils/cursor-location'
+import type { EnterableWidget } from '../vertical-motion'
+
 export { renderTableCellContent } from '../../../components/table-generator/rich-content'
 
-export class TabularWidget extends WidgetType {
+export class TabularWidget extends WidgetType implements EnterableWidget {
   private static roots = new WeakMap<HTMLElement, Root>()
 
   constructor(
@@ -22,6 +25,12 @@ export class TabularWidget extends WidgetType {
     private isDirectChildOfTableEnvironment: boolean
   ) {
     super()
+  }
+
+  /** Edits the first cell of the row that the cursor moves into. */
+  enter(_view: EditorView, _from: number, _to: number, forward: boolean) {
+    const row = this.parsedTableData.cellPositions.at(forward ? 0 : -1)
+    if (row?.[0]) restoreCursor(row[0].from)
   }
 
   private render(element: HTMLDivElement, view: EditorView, root: Root) {

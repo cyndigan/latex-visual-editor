@@ -1,5 +1,10 @@
 import { EditorView } from '@codemirror/view'
-import { EditorSelection, EditorState, SelectionRange } from '@codemirror/state'
+import {
+  type ChangeSpec,
+  EditorSelection,
+  EditorState,
+  SelectionRange,
+} from '@codemirror/state'
 import {
   ensureSyntaxTree,
   foldedRanges,
@@ -412,6 +417,87 @@ function bubbleUpRange(
   return range
 }
 
+/**
+ * Splits a range that spans list items into the text of each item, leaving out
+ * the commands of the lists.
+ */
+function itemTextRanges(state: EditorState, range: SelectionRange) {
+  const texts: { from: number; to: number }[] = []
+  let start = range.from
+  let spansItems = false
+  const add = (end: number) => {
+    // A command cannot span paragraphs either.
+    let from = start
+    for (const paragraph of state.sliceDoc(start, end).split(/(\n[ \t]*\n)/)) {
+      const text = paragraph.trim()
+      const offset = from + paragraph.indexOf(text)
+      if (text) texts.push({ from: offset, to: offset + text.length })
+      from += paragraph.length
+    }
+  }
+  ensureSyntaxTree(state, 1000)?.iterate({
+    from: range.from,
+    to: range.to,
+    enter(node) {
+      if (
+        !node.type.is('Item') &&
+        !node.type.is('BeginEnv') &&
+        !node.type.is('EndEnv')
+      ) {
+        return
+      }
+      if (node.to <= range.from || node.from >= range.to) return false
+      spansItems ||= node.type.is('Item') && node.from > range.from
+      if (node.from > start) add(node.from)
+      start = Math.max(start, node.to)
+      return false
+    },
+  })
+  if (!spansItems) return null
+  if (start < range.to) add(range.to)
+  return texts
+}
+
+/** Toggles a command on each item, as a command should not span several. */
+function toggleItems(
+  state: EditorState,
+  range: SelectionRange,
+  command: FormattingCommand,
+  texts: { from: number; to: number }[]
+) {
+  const nodeType: FormattingNodeType = formattingCommandMap[command]
+  const wrappers = texts.map(({ from, to }) => {
+    const inner = syntaxTree(state).resolveInner(from, 1)
+    const node = getWrappingAncestor(inner, nodeType)
+    const argument = node?.getChild('TextArgument')?.getChild('LongArg')
+    if (!node || !argument) return null
+    // The selection can start or end inside the command or around it.
+    const covers = from <= argument.from && to >= argument.to
+    return covers ? { node, argument } : null
+  })
+  const remove = wrappers.every(wrapper => wrapper !== null)
+  const changes = state.changes(
+    texts.flatMap(({ from, to }, index): ChangeSpec[] => {
+      const wrapper = wrappers[index]
+      if (!wrapper) {
+        return [
+          { from, insert: `${command}{` },
+          { from: to, insert: '}' },
+        ]
+      }
+      if (!remove) return []
+      const { node, argument } = wrapper
+      return [
+        { from: node.from, to: argument.from },
+        { from: argument.to, to: node.to },
+      ]
+    })
+  )
+  const newFrom = changes.mapPos(texts[0].from, 1)
+  const newTo = changes.mapPos(texts[texts.length - 1].to, -1)
+  return { changes, range: moveRange(range, newFrom, newTo) }
+}
+
 export function toggleRanges(command: FormattingCommand) {
   const nodeType: FormattingNodeType = formattingCommandMap[command]
 
@@ -442,6 +528,7 @@ export function toggleRanges(command: FormattingCommand) {
    *    command, then extend the \textbf.
    *      -> e.g. \textbf{this <is} a test> → \textbf{this <is a test>}
    * 10. Similarly for selections spanning the beginning of the selection
+   * 11. If the selection spans several list items -> toggle each item
    */
   return (view: EditorView): boolean => {
     if (view.state.readOnly) {
@@ -449,6 +536,11 @@ export function toggleRanges(command: FormattingCommand) {
     }
     view.dispatch(
       view.state.changeByRange(initialRange => {
+        const texts = itemTextRanges(view.state, initialRange)
+        if (texts?.length) {
+          return toggleItems(view.state, initialRange, command, texts)
+        }
+
         const range = adjustRangeIfNeeded(nodeType, initialRange, view.state)
         const content = view.state.sliceDoc(range.from, range.to)
 

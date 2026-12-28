@@ -54,4 +54,22 @@ Second
       passToMathJax: true,
     })
   })
+
+  for (const source of [
+    '\\begin{equation}\n  a=b\n\\end{equation}',
+    '\\begin{align}\n  a&=b\n\\end{align}',
+    '\\[ a=b \\]',
+    '$$ a=b $$',
+  ]) {
+    it(`previews ${JSON.stringify(source)} from its start to its end`, () => {
+      for (const position of [0, source.indexOf('=b'), source.length]) {
+        const state = EditorState.create({
+          doc: source,
+          selection: EditorSelection.cursor(position),
+          extensions: [LaTeXLanguage],
+        })
+        expect(mathContainerAtCursor(state)?.displayMode).toBe(true)
+      }
+    })
+  }
 })

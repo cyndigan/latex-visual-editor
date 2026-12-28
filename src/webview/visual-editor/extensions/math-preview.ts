@@ -48,7 +48,9 @@ export function mathContainerAtCursor(state: EditorState): MathContainer | null 
   const range = state.selection.main
   if (!range.empty) return null
 
-  const ancestor = mathAncestorNode(state, range.head)
+  const ancestor =
+    mathAncestorNode(state, range.head) ??
+    displayMathBeside(state, range.head)
   if (!ancestor) return null
   const math = descendantsOfNodeWithType(ancestor, 'Math', 'Math')[0]
   if (!math) return null
@@ -57,10 +59,24 @@ export function mathContainerAtCursor(state: EditorState): MathContainer | null 
   return container?.passToMathJax ? container : null
 }
 
+/** Finds display math at its edges, where its source is shown as well. */
+function displayMathBeside(state: EditorState, position: number) {
+  for (const side of [1, -1] as const) {
+    const ancestor = mathAncestorNode(state, position, side)
+    if (
+      ancestor?.type.is('$Environment') ||
+      ancestor?.type.is('BracketMath') ||
+      ancestor?.getChild('DisplayMath')
+    ) {
+      return ancestor
+    }
+  }
+  return null
+}
+
 function buildMathTooltip(state: EditorState): Tooltip | null {
   const math = mathContainerAtCursor(state)
-  // Display math is shown below its source instead.
-  if (!math?.content || math.displayMode) return null
+  if (!math?.content) return null
 
   return {
     pos: math.pos,

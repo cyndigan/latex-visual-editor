@@ -1,13 +1,14 @@
 import { EditorView, WidgetType } from '@codemirror/view'
 import { loadMathJax } from '../../../../mathjax/load-mathjax'
 import { placeCaret, placeSelectionInsideBlock } from '../selection'
+import type { EnterableWidget } from '../vertical-motion'
 import { mathSourcePosition } from '../utils/source-position'
 
 const DRAG_THRESHOLD = 4
 // The widget currently shown by an element, which outlives individual widgets.
 const widgets = new WeakMap<HTMLElement, MathWidget>()
 
-export class MathWidget extends WidgetType {
+export class MathWidget extends WidgetType implements EnterableWidget {
   cachedHeight: number | undefined = undefined
 
   constructor(
@@ -80,6 +81,15 @@ export class MathWidget extends WidgetType {
         // after CodeMirror has finished handling the click
         window.setTimeout(() => placeCaret(view, event, position))
       }
+    })
+  }
+
+  /** Shows the source, with the cursor on the line it moves into. */
+  enter(view: EditorView, from: number, to: number, forward: boolean) {
+    view.dispatch({
+      selection: { anchor: forward ? from : to },
+      scrollIntoView: true,
+      userEvent: 'select',
     })
   }
 

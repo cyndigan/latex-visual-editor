@@ -95,9 +95,28 @@ export class ImageFileService {
       target = vscode.Uri.joinPath(assetsUri, `${safeBase}-${suffix}${extension}`)
     }
     await vscode.workspace.fs.writeFile(target, bytes)
+    return this.documentRelativePath(target)
+  }
 
+  /**
+   * References a workspace image where it is, and copies one from elsewhere
+   * into the assets directory.
+   */
+  async insertUri(uri: vscode.Uri): Promise<string> {
+    const name = path.basename(uri.fsPath)
+    if (
+      this.workspaceFolder &&
+      SAFE_IMAGE_EXTENSIONS.has(path.extname(name).toLowerCase()) &&
+      isUriInsideRoot(uri, this.workspaceFolder.uri)
+    ) {
+      return this.documentRelativePath(uri)
+    }
+    return this.insert(name, await vscode.workspace.fs.readFile(uri))
+  }
+
+  private documentRelativePath(uri: vscode.Uri): string {
     const documentDirectory = path.dirname(this.document.uri.fsPath)
-    return path.relative(documentDirectory, target.fsPath).split(path.sep).join('/')
+    return path.relative(documentDirectory, uri.fsPath).split(path.sep).join('/')
   }
 
   /**

@@ -150,4 +150,6 @@ export type WebviewToHostMessage =
       mimeType: string
       bytes: number[]
     }
+  /** An image dragged from VS Code, which arrives as a URI without bytes. */
+  | { type: 'insertImageUri'; requestId: string; uri: string }
   | { type: 'showError'; message: string }

@@ -20,11 +20,11 @@ visual editor.
 
 ### Editing tools
 
-- Figure insertion, editing, deletion, upload, paste, and drag-and-drop
+- Figure insertion, editing, deletion, upload, paste, and drag-and-drop (hold Shift while dragging)
 - Editable tables with cell previews, multi-cell selection, copy/paste,
 and row or column deletion
 - Table editing from the keyboard (Tab and arrow keys, Enter for a new line in a cell) and a right-click menu
-- Rendered preview below display math while editing it
+- Live preview above inline and display math while editing it
 - Previews of references and citations on hover, and Ctrl/Cmd+click to jump to them
 - Formatted HTML paste for headings, styles, links, lists, quotations, code, and tables
 - Completion for LaTeX commands, environments, citations, labels, packages, classes, files, graphics, and bibliography styles

@@ -1148,25 +1148,32 @@ function openImagePicker(): void {
   input.addEventListener('change', async () => {
     const file = input.files?.[0]
     if (!file) return
-    const path = await uploadImage(file)
+    const path = await requestImagePath(await fileMessage(file))
     openFigureDialog({ path })
   })
   input.click()
 }
 
-/**
- * Copies a browser file into the workspace assets directory.
- */
-async function uploadImage(file: File): Promise<string> {
-  const requestId = requestIdFor('image')
-  const result = new Promise<string>(resolve => pendingImages.set(requestId, resolve))
-  vscode.postMessage({
+type ImageSource =
+  | { type: 'insertImage'; name: string; mimeType: string; bytes: number[] }
+  | { type: 'insertImageUri'; uri: string }
+
+async function fileMessage(file: File): Promise<ImageSource> {
+  return {
     type: 'insertImage',
-    requestId,
     name: file.name,
     mimeType: file.type,
     bytes: [...new Uint8Array(await file.arrayBuffer())],
-  })
+  }
+}
+
+/**
+ * Asks the host for the document path of an image.
+ */
+function requestImagePath(source: ImageSource): Promise<string> {
+  const requestId = requestIdFor('image')
+  const result = new Promise<string>(resolve => pendingImages.set(requestId, resolve))
+  vscode.postMessage({ ...source, requestId })
   return result
 }
 
@@ -1188,7 +1195,7 @@ function insertBlock(latex: string, position?: number): void {
 }
 
 /**
- * Handles pasted or dropped image files.
+ * Handles pasted images, and images dropped from the system or from VS Code.
  */
 function installImageDrop(): void {
   if (!view) return
@@ -1215,48 +1222,68 @@ function installImageDrop(): void {
     dropCursor.style.height = `${coordinates.bottom - coordinates.top}px`
     dropCursor.classList.add('visible')
   }
-  const handle = async (files: FileList | null, insertionPosition?: number) => {
+  const isImageName = (name: string) =>
+    /\.(png|jpe?g|gif|webp|svg|pdf|eps)$/i.test(name)
+  const imageFile = (files: FileList | undefined): File | undefined => {
     const file = files?.[0]
-    if (!file || (!file.type.startsWith('image/') && !/\.(pdf|eps)$/i.test(file.name))) {
-      return false
-    }
+    return file && (file.type.startsWith('image/') || isImageName(file.name))
+      ? file
+      : undefined
+  }
+  // VS Code's explorer and tabs drag URIs rather than files.
+  const imageUri = (data: DataTransfer): string | undefined => {
+    const uri = data.getData('text/uri-list').split(/\r?\n/)[0]
+    return /^(file|vscode-remote):/i.test(uri) && isImageName(uri)
+      ? uri
+      : undefined
+  }
+  const insert = async (source: ImageSource, insertionPosition?: number) => {
     openFigureDialog({
-      path: await uploadImage(file),
+      path: await requestImagePath(source),
       insertionPosition,
     })
-    return true
   }
+  // Capturing runs these before CodeMirror, which would insert the URI as text.
   view.dom.addEventListener('dragover', event => {
-    if (!event.dataTransfer?.types.includes('Files')) return
+    const data = event.dataTransfer
+    const types = data?.types
+    if (!data || (!types?.includes('Files') && !types?.includes('text/uri-list'))) return
     event.preventDefault()
-    event.dataTransfer.dropEffect = 'copy'
+    data.dropEffect = 'copy'
     const position = dropPosition(event)
     if (position !== null) showDropCursor(position)
-  })
+  }, true)
   view.dom.addEventListener('dragleave', event => {
     const nextTarget = event.relatedTarget
     if (nextTarget instanceof Node && view?.dom.contains(nextTarget)) return
     hideDropCursor()
   })
   view.dom.addEventListener('drop', event => {
-    if (event.dataTransfer?.files.length) {
-      event.preventDefault()
-      const insertionPosition = dropPosition(event) ?? undefined
-      hideDropCursor()
-      if (insertionPosition !== undefined) {
-        view?.dispatch({
-          selection: { anchor: insertionPosition },
-          scrollIntoView: true,
-        })
-      }
-      void handle(event.dataTransfer.files, insertionPosition)
+    hideDropCursor()
+    const data = event.dataTransfer
+    if (!data) return
+    const file = imageFile(data.files)
+    const uri = file ? undefined : imageUri(data)
+    if (!file && !uri) return
+    event.preventDefault()
+    const insertionPosition = dropPosition(event) ?? undefined
+    if (insertionPosition !== undefined) {
+      view?.dispatch({
+        selection: { anchor: insertionPosition },
+        scrollIntoView: true,
+      })
     }
-  })
+    void (async () => insert(
+      file ? await fileMessage(file) : { type: 'insertImageUri', uri: uri! },
+      insertionPosition
+    ))()
+  }, true)
   window.addEventListener('dragend', hideDropCursor)
   view.dom.addEventListener('paste', event => {
     if (event.clipboardData?.files.length) {
       event.preventDefault()
-      void handle(event.clipboardData.files)
+      const file = imageFile(event.clipboardData.files)
+      if (file) void fileMessage(file).then(source => insert(source))
     }
   })
 }

@@ -108,26 +108,14 @@ export class TableOfContentsWidget extends WidgetType {
   }
 }
 
-/** Scrolls a heading to the top and moves the caret into its section. */
+/** Scrolls a heading to the top and puts the caret at the end of its line. */
 function jumpToEntry(view: EditorView, index: number) {
   // looked up again, as the widget outlives edits that move the headings
   const entry = getTocEntries(view.state, syntaxTree(view.state))[index]
   if (!entry) return
 
-  const { doc } = view.state
-  let line = doc.lineAt(entry.from)
-  const headingEnd = line.to
-  // skip labels, which would show their source around the caret
-  while (line.number < doc.lines) {
-    line = doc.line(line.number + 1)
-    if (!/^\s*\\label\s*\{[^}]*\}\s*$/.test(line.text)) break
-  }
-  // a caret on a command or environment would replace its rendering with
-  // source, so stay at the end of the heading then
-  const position = /^\s*(\\|\$\$)/.test(line.text) ? headingEnd : line.from
-
   view.dispatch({
-    selection: EditorSelection.cursor(position),
+    selection: EditorSelection.cursor(view.state.doc.lineAt(entry.from).to),
     effects: EditorView.scrollIntoView(entry.from, { y: 'start', yMargin: 16 }),
     userEvent: 'select',
   })

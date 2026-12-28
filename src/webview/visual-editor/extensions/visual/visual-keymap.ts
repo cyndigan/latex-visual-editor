@@ -4,7 +4,6 @@ import {
   EditorSelection,
   EditorState,
   Prec,
-  SelectionRange,
 } from '@codemirror/state'
 import { ancestorNodeOfType } from '../../utils/tree-query'
 import {
@@ -18,7 +17,10 @@ import {
 } from '../toolbar/lists'
 import { createListItem } from './utils/list-item'
 import { getListType } from '../../utils/tree-operations/lists'
+import { mathAncestorNode } from '../../utils/tree-operations/math'
 import { toggleRanges } from '../../commands/ranges'
+import { leaveItemBackwards } from './list-item-marker'
+import { moveLineDown, moveLineUp } from './vertical-motion'
 
 const cursorIsAtStartOfListItem = (state: EditorState) =>
   state.selection.ranges.every(range => {
@@ -70,61 +72,12 @@ export const overleafKeymap = Prec.highest(
   ])
 )
 
-/** The braces of the heading that the caret is at an edge of. */
-const headingAt = (state: EditorState, edge: 'start' | 'end') => {
-  const { main } = state.selection
-  if (!main.empty) return null
-  const command = ancestorNodeOfType(
-    state,
-    main.head,
-    'SectioningCommand',
-    edge === 'start' ? -1 : 1
-  )
-  const argument = command?.getChild('SectioningArgument')
-  const title = argument?.getChild('LongArg')
-  const close = argument?.getChild('CloseBrace')
-  if (!command || !title || !close) return null
-  if (main.head !== (edge === 'start' ? title.from : title.to)) return null
-  return { command, title, close }
-}
-
-// The braces are hidden, so deleting one of them alone would be unexpected.
-const deleteAtHeadingStart = (view: EditorView) => {
-  const heading = headingAt(view.state, 'start')
-  if (!heading) return false
-  const { command, title, close } = heading
-  view.dispatch({
-    changes: [
-      { from: command.from, to: title.from },
-      { from: close.from, to: close.to },
-    ],
-    selection: EditorSelection.cursor(command.from),
-    userEvent: 'delete.backward',
-  })
-  return true
-}
-
-const deleteAtHeadingEnd = (view: EditorView) => {
-  const heading = headingAt(view.state, 'end')
-  if (!heading) return false
-  const { to } = heading.close
-  if (to < view.state.doc.length) {
-    view.dispatch({
-      changes: { from: to, to: to + 1 },
-      userEvent: 'delete.forward',
-    })
-  }
-  return true
-}
-
 /**
  * A keymap which provides behaviours for the visual editor,
  * including lists and text formatting.
  */
 export const visualKeymap = Prec.highest(
   keymap.of([
-    { key: 'Backspace', run: deleteAtHeadingStart },
-    { key: 'Delete', run: deleteAtHeadingEnd },
     // create a new list item with the same indentation
     {
       key: 'Enter',
@@ -136,8 +89,13 @@ export const visualKeymap = Prec.highest(
         const changes = state.changeByRange(range => {
           if (range.empty) {
             const { from } = range
-            const listNode = ancestorNodeOfType(state, from, 'ListEnvironment')
-            if (listNode) {
+            // Code, equations and other environments in an item have their own
+            // lines, so only text directly in the list starts a new item.
+            const environment = ancestorNodeOfType(state, from, '$Environment')
+            const listNode = environment?.type.is('ListEnvironment')
+              ? environment
+              : null
+            if (listNode && !mathAncestorNode(state, from)) {
               const line = state.doc.lineAt(range.from)
               const endLine = state.doc.lineAt(listNode.to)
 
@@ -145,9 +103,6 @@ export const visualKeymap = Prec.highest(
                 // last item line
                 if (/^\\item(\[])?$/.test(line.text.trim())) {
                   // no content on this line
-
-                  // outside the end of the current list
-                  const pos = listNode.to + 1
 
                   // delete the current line
                   const deleteCurrentLine = {
@@ -158,28 +113,20 @@ export const visualKeymap = Prec.highest(
 
                   const changes: ChangeSpec[] = [deleteCurrentLine]
 
-                  // the new cursor position
-                  let range: SelectionRange
-
-                  // if this is a nested list, insert a new empty list item after this list
+                  // continue on a new line after the list, which is a new
+                  // item if this list is nested
+                  let insert = '\n'
                   if (
                     listNode.parent?.parent?.parent?.parent?.type.is(
                       'ListEnvironment'
                     )
                   ) {
-                    const newListItem = createListItem(state, pos)
-
-                    changes.push({
-                      from: pos,
-                      insert: newListItem + '\n',
-                    })
-
-                    // place the cursor at the end of the new list item
-                    range = EditorSelection.cursor(pos + newListItem.length)
-                  } else {
-                    // place the cursor outside the end of the current list
-                    range = EditorSelection.cursor(pos)
+                    insert += createListItem(state, listNode.to + 1)
                   }
+                  changes.push({ from: listNode.to, insert })
+                  const range = EditorSelection.cursor(
+                    listNode.to + insert.length
+                  )
 
                   handled = true
 
@@ -250,6 +197,10 @@ export const visualKeymap = Prec.highest(
         return handled
       },
     },
+    { key: 'ArrowUp', run: moveLineUp },
+    { key: 'ArrowDown', run: moveLineDown },
+    { key: 'ArrowLeft', run: leaveItemBackwards },
+    { key: 'Mod-ArrowLeft', mac: 'Alt-ArrowLeft', run: leaveItemBackwards },
     // Increase list indent
     {
       key: 'Mod-]',
