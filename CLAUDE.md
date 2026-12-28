@@ -17,6 +17,12 @@ Built with TypeScript, CodeMirror 6, a Lezer LaTeX grammar, MathJax, and React
 The webview and the extension host talk only through the messages in
 `src/shared/messages.ts`.
 
+## How to design this codebase
+
+- Take inspiration from Obsidian when making UI design decisions.
+- Refactoring: shape the code so features fit naturally, and edge cases are naturally handled.
+- Redundant code: after making codebase modifications, remove code that is no longer necessary. If a file is not used anymore, it can be deleted.
+
 ## Tools
 
 - Node.js and npm (`npm install`)

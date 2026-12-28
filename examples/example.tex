@@ -1,0 +1,82 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Encoding, language, and fonts ---
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel} % Switch to [norsk] for Norwegian
+\usepackage{lmodern}
+\usepackage{microtype}
+
+% --- Page layout ---
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{parskip}
+
+% --- Math and symbols ---
+\usepackage{amsmath,amssymb,amsthm}
+\newtheorem{theorem}{Theorem}[section]
+
+% --- Graphics, color, and tables ---
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+
+% --- Code listings ---
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{black!4},
+  frame=single,
+  rulecolor=\color{black!20},
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=2
+}
+
+% --- Dev utilities and links ---
+\usepackage{lipsum}
+\usepackage[hidelinks]{hyperref}
+
+\title{LaTeX Example}
+\author{Author}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\section{Typography and Dummy Text}
+Inline emphasis includes \textbf{bold}, \textit{italic}, and \texttt{monospace}.
+Here is a cross-reference to Equation~\eqref{eq:euler} and Table~\ref{tab:sample}.
+
+\section{Mathematics}
+\begin{equation}\label{eq:euler}
+  e^{i\pi} + 1 = 0
+\end{equation}
+
+\begin{theorem}
+There are infinitely many prime numbers.
+\end{theorem}
+
+\section{Tables and Figure}
+\begin{table}[htbp]
+  \centering
+  \caption{Sample booktabs table.}
+  \label{tab:sample}
+  \begin{tabular}{@{}llr@{}}
+    \toprule
+    Item & Category & Value  \\
+    \midrule
+    Alpha & Control & 12.4  \\
+    Beta  & Test    & 18.9  \\
+    Gamma & Test    & 24.0  \\
+  \end{tabular}
+\end{table}
+
+\section{Code Listing}
+\begin{lstlisting}[language=Python,caption={Quick syntax test.}]
+def greet(name: str) -> str:
+    return f"Hello, {name}!"
+\end{lstlisting}
+
+\end{document}
