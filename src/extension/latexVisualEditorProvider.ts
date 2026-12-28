@@ -247,6 +247,7 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
             await this.openReference(metadataIndex, message.kind, message.key)
             break
           case 'insertImage':
+          case 'insertImageUri':
             await this.insertImage(panel.webview, imageFiles, message)
             break
           case 'showError':
@@ -526,18 +527,20 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
   }
 
   /**
-   * Stores uploaded image bytes and returns a document-relative path.
+   * Stores or locates an image and returns a document-relative path.
    */
   private async insertImage(
     webview: vscode.Webview,
     imageFiles: ImageFileService,
-    message: Extract<WebviewToHostMessage, { type: 'insertImage' }>
+    message: Extract<
+      WebviewToHostMessage,
+      { type: 'insertImage' | 'insertImageUri' }
+    >
   ): Promise<void> {
     try {
-      const relativePath = await imageFiles.insert(
-        message.name,
-        Uint8Array.from(message.bytes)
-      )
+      const relativePath = message.type === 'insertImageUri'
+        ? await imageFiles.insertUri(vscode.Uri.parse(message.uri, true))
+        : await imageFiles.insert(message.name, Uint8Array.from(message.bytes))
       await webview.postMessage({
         type: 'imageInserted',
         requestId: message.requestId,
