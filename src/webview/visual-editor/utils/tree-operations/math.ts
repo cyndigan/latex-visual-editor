@@ -10,11 +10,15 @@ export type MathContainer = {
   pos: number
 }
 
-export const mathAncestorNode = (state: EditorState, pos: number) =>
-  ancestorNodeOfType(state, pos, '$MathContainer') ||
-  ancestorNodeOfType(state, pos, 'EquationEnvironment') ||
+export const mathAncestorNode = (
+  state: EditorState,
+  pos: number,
+  side: -1 | 0 | 1 = 0
+) =>
+  ancestorNodeOfType(state, pos, '$MathContainer', side) ||
+  ancestorNodeOfType(state, pos, 'EquationEnvironment', side) ||
   // NOTE: EquationArrayEnvironment can be nested inside EquationEnvironment
-  ancestorNodeOfType(state, pos, 'EquationArrayEnvironment')
+  ancestorNodeOfType(state, pos, 'EquationArrayEnvironment', side)
 
 export const parseMathContainer = (
   state: EditorState,

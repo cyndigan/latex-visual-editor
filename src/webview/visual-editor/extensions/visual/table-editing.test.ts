@@ -146,14 +146,10 @@ C & D \\
     expect(editedCell()).toBe(4)
   })
 
-  it('keeps display math rendered below its source while editing it', () => {
+  it('shows only the source of display math while editing it', () => {
     const source = 'Text\n\n\\[\na+b\n\\]\n\nMore\n'
     open(source, source.indexOf('a+b') + 1)
-    const lines = [...view.contentDOM.children]
-    const math = lines.findIndex(line => line.matches('.ol-cm-math'))
-    expect(math).toBeGreaterThan(
-      lines.findIndex(line => line.textContent === '\\]')
-    )
-    expect(view.contentDOM.textContent).toContain('a+b')
+    expect(view.dom.querySelector('.ol-cm-math')).toBeNull()
+    expect(view.dom.textContent).toContain('\\]')
   })
 })

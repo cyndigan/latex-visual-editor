@@ -830,21 +830,6 @@ export const atomicDecorations = (options: Options) => {
                   block: math.displayMode,
                 }).range(ancestorNode.from, ancestorNode.to)
               )
-            } else if (math.displayMode) {
-              // keep the result visible below the source while editing it
-              const end = state.doc.lineAt(ancestorNode.to).to
-              decorations.push(
-                Decoration.widget({
-                  widget: new MathWidget(
-                    math.content,
-                    true,
-                    commandDefinitions,
-                    math.pos - end
-                  ),
-                  block: true,
-                  side: 1,
-                }).range(end)
-              )
             }
           }
 
