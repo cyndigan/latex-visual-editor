@@ -19,6 +19,7 @@ import {
 import { createListItem } from './utils/list-item'
 import { getListType } from '../../utils/tree-operations/lists'
 import { toggleRanges } from '../../commands/ranges'
+import { leaveItemBackwards } from './list-item-marker'
 import { moveLineDown, moveLineUp } from './vertical-motion'
 
 const cursorIsAtStartOfListItem = (state: EditorState) =>
@@ -204,6 +205,8 @@ export const visualKeymap = Prec.highest(
     },
     { key: 'ArrowUp', run: moveLineUp },
     { key: 'ArrowDown', run: moveLineDown },
+    { key: 'ArrowLeft', run: leaveItemBackwards },
+    { key: 'Mod-ArrowLeft', mac: 'Alt-ArrowLeft', run: leaveItemBackwards },
     // Increase list indent
     {
       key: 'Mod-]',

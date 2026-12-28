@@ -16,6 +16,7 @@ import {
   extendForwardsOverEmptyLines,
 } from './selection'
 import { ItemWidget } from './visual-widgets/item'
+import { isEditingMarker } from './list-item-marker'
 import { LaTeXWidget } from './visual-widgets/latex'
 import { BraceWidget } from './visual-widgets/brace'
 import { ancestorNodeOfType } from '../../utils/tree-query'
@@ -89,6 +90,7 @@ import {
 } from '../../utils/tree-operations/math'
 import { lineContainsOnlyNode } from './utils/line'
 import { lstInputListingArgument } from './utils/lstinputlisting'
+import { itemMarker } from '../../utils/tree-operations/list-items'
 import { TableOfContentsWidget } from './visual-widgets/table-of-contents'
 import { getTocEntries } from '../../utils/tree-operations/table-of-contents'
 
@@ -1020,31 +1022,24 @@ export const atomicDecorations = (options: Options) => {
           // only decorate \item inside a list
           if (currentListEnvironment) {
             currentOrdinal++
-            if (!shouldDecorate(state, nodeRef)) return
-            const line = state.doc.lineAt(nodeRef.from)
-            const onlySpaceBeforeNode = /^\s*$/.test(
-              state.sliceDoc(line.from, nodeRef.from)
-            )
-            const from = onlySpaceBeforeNode ? line.from : nodeRef.from
+            const argumentNode = nodeRef.node.getChild(OptionalArgument)
+            const isDescription = currentListEnvironment === 'description'
+            const marker = itemMarker(state, nodeRef.node)
+            const { from } = marker
+            // The marker stays rendered while editing the text of the item,
+            // unless it has a label that is not shown.
+            const showsSource =
+              (argumentNode && !isDescription) || isEditingMarker(state, marker)
+            if (showsSource && !shouldDecorate(state, nodeRef)) return
 
-            if (currentListEnvironment === 'description') {
-              const argumentNode = nodeRef.node.getChild(OptionalArgument)
-              const to = argumentNode ? argumentNode.from : nodeRef.to
+            if (isDescription) {
+              decorations.push(
+                Decoration.replace({
+                  widget: new DescriptionItemWidget(listDepth),
+                }).range(from, argumentNode ? argumentNode.from : nodeRef.to)
+              )
 
-              const onlySpaceAfterNode =
-                !argumentNode &&
-                /^\s*$/.test(state.sliceDoc(nodeRef.to, line.to))
-
-              if (!onlySpaceAfterNode) {
-                // decorate the \item command and subsequent whitespace, if there is other content on the line
-                decorations.push(
-                  Decoration.replace({
-                    widget: new DescriptionItemWidget(listDepth),
-                  }).range(from, to)
-                )
-              }
-
-              if (argumentNode) {
+              if (argumentNode && shouldDecorate(state, argumentNode)) {
                 // decorate the optional argument
                 decorations.push(
                   ...decorateArgumentBraces(
