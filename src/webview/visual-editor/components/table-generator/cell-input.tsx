@@ -93,8 +93,12 @@ export function CellInput() {
         const next = editor.moveVertically(main, direction === 'down')
         const current = editor.coordsAtPos(main.head, main.assoc || 1)
         const target = editor.coordsAtPos(next.head, next.assoc || 1)
+        // Fonts differ in height within a line, such as beside a command.
         const staysOnLine =
-          !current || !target || Math.abs(current.top - target.top) < 2
+          !current ||
+          !target ||
+          Math.abs(current.top - target.top) <
+            (current.bottom - current.top) / 2
         return main.empty && staysOnLine && leave(direction, current?.left)
       }
     const breakLine = (editor: EditorView) => {

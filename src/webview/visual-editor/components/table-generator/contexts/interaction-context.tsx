@@ -38,6 +38,7 @@ import {
   SelectionContext,
   type SelectionContextValue,
 } from './selection-context'
+import { moveBeyondBlock } from '../../../extensions/visual/vertical-motion'
 
 /** The part of a cell's source that is edited, without a tabular around it. */
 function cellSource(source: string) {
@@ -388,25 +389,24 @@ export function TableInteractionProvider({
 
   const leaveTable = useCallback(
     (side: 'before' | 'after') => {
-      const range = environment?.table ?? positions.tabular
+      const { from, to } = positions.tabular
       const lengthBefore = view.state.doc.length
       setSelection(null)
       commitEditing(false)
       const { doc } = view.state
-      const position =
-        side === 'before'
-          ? range.from - 1
-          : range.to + (doc.length - lengthBefore) + 1
-      view.dispatch({
-        selection: EditorSelection.cursor(
-          Math.min(doc.length, Math.max(0, position))
-        ),
-        scrollIntoView: true,
-        userEvent: 'select',
-      })
       view.focus()
+      if (side === 'before') {
+        const line = doc.lineAt(from)
+        const blank = !view.state.sliceDoc(line.from, from).trim()
+        moveBeyondBlock(view, blank ? line.from : from, false)
+      } else {
+        const end = to + doc.length - lengthBefore
+        const line = doc.lineAt(end)
+        const blank = !view.state.sliceDoc(end, line.to).trim()
+        moveBeyondBlock(view, blank ? line.to : end, true)
+      }
     },
-    [commitEditing, environment, positions.tabular, setSelection, view]
+    [commitEditing, positions.tabular, setSelection, view]
   )
 
   const leaveCell = useCallback(
