@@ -189,4 +189,33 @@ describe('list items', () => {
       view.destroy()
     }
   })
+
+  it('adds a line after the list with Enter in an empty last item', () => {
+    open(`${list('  \\item One\n  \\item |')}\nAfter`)
+
+    press('Enter')
+
+    expect(marked()).toBe(`${list('  \\item One')}\n|\nAfter`)
+  })
+
+  it('adds an item to the outer list after a nested one', () => {
+    open(list(`\\item One\n${list('\\item Two\n\\item |')}`))
+
+    press('Enter')
+
+    expect(marked()).toBe(list(`\\item One\n${list('\\item Two')}\n\\item |`))
+  })
+
+  for (const [name, block] of [
+    ['verbatim', '\\begin{verbatim}\ncode|\n\\end{verbatim}'],
+    ['lstlisting', '\\begin{lstlisting}\ncode|\n\\end{lstlisting}'],
+    ['equation', '\\begin{equation}\na=b|\n\\end{equation}'],
+    ['display math', '\\[ x|\ny \\]'],
+  ]) {
+    it(`leaves Enter in ${name} to the editor`, () => {
+      open(list(`\\item One\n${block}`))
+
+      expect(press('Enter')).toBe(false)
+    })
+  }
 })

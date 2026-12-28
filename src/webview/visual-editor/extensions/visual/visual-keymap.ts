@@ -4,7 +4,6 @@ import {
   EditorSelection,
   EditorState,
   Prec,
-  SelectionRange,
 } from '@codemirror/state'
 import { ancestorNodeOfType } from '../../utils/tree-query'
 import {
@@ -18,6 +17,7 @@ import {
 } from '../toolbar/lists'
 import { createListItem } from './utils/list-item'
 import { getListType } from '../../utils/tree-operations/lists'
+import { mathAncestorNode } from '../../utils/tree-operations/math'
 import { toggleRanges } from '../../commands/ranges'
 import { leaveItemBackwards } from './list-item-marker'
 import { moveLineDown, moveLineUp } from './vertical-motion'
@@ -89,8 +89,13 @@ export const visualKeymap = Prec.highest(
         const changes = state.changeByRange(range => {
           if (range.empty) {
             const { from } = range
-            const listNode = ancestorNodeOfType(state, from, 'ListEnvironment')
-            if (listNode) {
+            // Code, equations and other environments in an item have their own
+            // lines, so only text directly in the list starts a new item.
+            const environment = ancestorNodeOfType(state, from, '$Environment')
+            const listNode = environment?.type.is('ListEnvironment')
+              ? environment
+              : null
+            if (listNode && !mathAncestorNode(state, from)) {
               const line = state.doc.lineAt(range.from)
               const endLine = state.doc.lineAt(listNode.to)
 
@@ -98,9 +103,6 @@ export const visualKeymap = Prec.highest(
                 // last item line
                 if (/^\\item(\[])?$/.test(line.text.trim())) {
                   // no content on this line
-
-                  // outside the end of the current list
-                  const pos = listNode.to + 1
 
                   // delete the current line
                   const deleteCurrentLine = {
@@ -111,28 +113,20 @@ export const visualKeymap = Prec.highest(
 
                   const changes: ChangeSpec[] = [deleteCurrentLine]
 
-                  // the new cursor position
-                  let range: SelectionRange
-
-                  // if this is a nested list, insert a new empty list item after this list
+                  // continue on a new line after the list, which is a new
+                  // item if this list is nested
+                  let insert = '\n'
                   if (
                     listNode.parent?.parent?.parent?.parent?.type.is(
                       'ListEnvironment'
                     )
                   ) {
-                    const newListItem = createListItem(state, pos)
-
-                    changes.push({
-                      from: pos,
-                      insert: newListItem + '\n',
-                    })
-
-                    // place the cursor at the end of the new list item
-                    range = EditorSelection.cursor(pos + newListItem.length)
-                  } else {
-                    // place the cursor outside the end of the current list
-                    range = EditorSelection.cursor(pos)
+                    insert += createListItem(state, listNode.to + 1)
                   }
+                  changes.push({ from: listNode.to, insert })
+                  const range = EditorSelection.cursor(
+                    listNode.to + insert.length
+                  )
 
                   handled = true
 
