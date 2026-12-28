@@ -79,7 +79,12 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   const openSource = async (uri?: vscode.Uri) => {
-    const target = uri ?? vscode.window.activeTextEditor?.document.uri
+    // A keyboard shortcut passes no URI, and a custom editor is not the
+    // active text editor.
+    const target =
+      uri ??
+      getActiveVisualEditorDocument()?.uri ??
+      vscode.window.activeTextEditor?.document.uri
     if (!target) return
     await visualEditorProvider.syncActiveEditorState(target)
     const selection = getStoredEditorSelection(target)
