@@ -597,17 +597,16 @@ export const atomicDecorations = (options: Options) => {
                 return false
               }
 
-              decorations.push(
-                Decoration.replace({
-                  widget: new BraceWidget(),
-                }).range(nodeRef.from, titleNode.from)
-              )
-
-              decorations.push(
-                Decoration.replace({
-                  widget: new BraceWidget(),
-                }).range(closeBrace.from, closeBrace.to)
-              )
+              // show the source of the whole heading while the caret is in it
+              if (shouldDecorate(state, ancestorNode)) {
+                decorations.push(
+                  ...decorateArgumentBraces(
+                    new BraceWidget(),
+                    argumentNode,
+                    nodeRef.from
+                  )
+                )
+              }
 
               return false
             }
