@@ -9,6 +9,21 @@ A VS Code extension that provides a visual editor for LaTeX documents. It is ins
 Open a `.tex` file and click the eye icon in the editor title bar to toggle the
 visual editor.
 
+Installing [LaTeX Workshop](https://marketplace.visualstudio.com/items?itemName=James-Yu.latex-workshop)
+is recommended. It adds PDF builds, the PDF viewer, and SyncTeX. If you install
+it while VS Code is open, run **Developer: Reload Window**.
+
+### SyncTeX
+
+Requires [LaTeX Workshop](https://marketplace.visualstudio.com/items?itemName=James-Yu.latex-workshop). Build the document first, then jump between the visual editor and the PDF:
+
+| Action | Windows and Linux | macOS |
+| --- | --- | --- |
+| Jump from the cursor to the PDF | `Ctrl+Alt+J` | `Cmd+Option+J` |
+| Jump from the PDF to the source | `Ctrl`+click | `Cmd`+click |
+
+Clicking in the PDF jumps to the visual editor if the file is open in it.
+
 ## Features
 
 ### Visual editing

@@ -1,7 +1,10 @@
 node_modules/
 dist/
-.vscode/
+.vscode/*
+!.vscode/extensions.json
 *.vsix
+*.gz
+*.log
 
 src/webview/visual-editor/lezer-latex/latex.mjs
 src/webview/visual-editor/lezer-latex/latex.terms.mjs
