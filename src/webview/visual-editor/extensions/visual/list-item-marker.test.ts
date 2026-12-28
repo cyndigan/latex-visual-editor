@@ -82,6 +82,30 @@ describe('list items', () => {
     })
   }
 
+  it('shows the begin and end of the lists around the cursor', () => {
+    const inner = '  \\begin{enumerate}\n    \\item Two\n  \\end{enumerate}'
+    open(`|Above\n${list(`  \\item One\n${inner}`)}`)
+    const moveTo = (text: string) =>
+      view.dispatch({
+        selection: { anchor: view.state.doc.toString().indexOf(text) },
+      })
+    const shown = () =>
+      view.dom.textContent!.match(/\\(begin|end)\{\w+\}/g) ?? []
+
+    expect(shown()).toEqual([])
+
+    moveTo('One')
+    expect(shown()).toEqual(['\\begin{itemize}', '\\end{itemize}'])
+
+    moveTo('Two')
+    expect(shown()).toEqual([
+      '\\begin{itemize}',
+      '\\begin{enumerate}',
+      '\\end{enumerate}',
+      '\\end{itemize}',
+    ])
+  })
+
   it('shows a command that is still being typed', () => {
     open(list('  \\item One\n  \\ite|'))
 

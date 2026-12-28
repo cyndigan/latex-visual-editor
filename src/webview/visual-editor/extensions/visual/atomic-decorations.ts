@@ -341,9 +341,9 @@ export const atomicDecorations = (options: Options) => {
                 to: endLine.to,
               }
 
+              // The source shows while the caret is anywhere in the list
               if (
-                !selectionIntersects(state.selection, begin) &&
-                !selectionIntersects(state.selection, end) &&
+                shouldDecorate(state, { from: begin.from, to: end.to }) &&
                 getListItems(nodeRef.node).length > 0 // not empty
               ) {
                 if (lineContainsOnlyNode(beginLine, beginNode)) {
