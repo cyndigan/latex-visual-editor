@@ -37,6 +37,18 @@ const graphicsErrorColorTheme = EditorView.baseTheme({
 })
 
 const mainVisualTheme = EditorView.theme({
+  // CodeMirror measures its lines again when the height of the content changes,
+  // for example after an equation renders. So the content must not be stretched
+  // to fill the window. The area below it still takes clicks and drags.
+  '& > .cm-scroller > .cm-content': {
+    minHeight: 'auto',
+    '&::after': {
+      content: '""',
+      position: 'absolute',
+      inset: 0,
+      zIndex: -1,
+    },
+  },
   '&.cm-editor': {
     '--visual-font-family':
       "'Noto Serif', 'Palatino Linotype', 'Book Antiqua', Palatino, serif !important",
