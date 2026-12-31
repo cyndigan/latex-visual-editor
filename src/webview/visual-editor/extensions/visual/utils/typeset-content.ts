@@ -1,4 +1,5 @@
 import { EditorState } from '@codemirror/state'
+import { codicon } from '../../../../adapters/codicon'
 import { SyntaxNode } from '@lezer/common'
 import { COMMAND_SUBSTITUTIONS } from '../visual-widgets/character'
 import { recordSourceOffset } from './source-position'
@@ -126,7 +127,7 @@ export function typesetNodeIntoElement(
         if (openBrace && closeBrace) {
           const icon = document.createElement('span')
           icon.classList.add('ol-cm-brace', 'ol-cm-icon-brace')
-          icon.textContent = '📖'
+          icon.append(codicon('references'))
           ancestor().append(icon)
           ancestor().append(textNode(openBrace.to, closeBrace.from))
           from = childNode.to

@@ -253,6 +253,23 @@ export class LatexVisualEditorProvider implements vscode.CustomTextEditorProvide
           case 'showError':
             void vscode.window.showErrorMessage(message.message)
             break
+          case 'requestColumnWidth': {
+            const value = await vscode.window.showInputBox({
+              title: 'Column Width',
+              value: message.value,
+              prompt:
+                'A percentage of the line width (40%), a length (3cm) or any LaTeX length. Text wrapping requires \\usepackage{array}.',
+            })
+            if (value?.trim()) {
+              void post({
+                type: 'command',
+                command: 'tableAction',
+                action: 'set-width',
+                value,
+              })
+            }
+            break
+          }
         }
       }
     )

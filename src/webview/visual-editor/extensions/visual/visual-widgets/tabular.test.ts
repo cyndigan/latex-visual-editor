@@ -46,8 +46,8 @@ describe('renderTableCellContent', () => {
 
     renderTableCellContent(String.raw`\glsentryshort{CWRU}`, element)
 
-    expect(element.textContent).toBe('📖CWRU')
-    expect(element.querySelector('.ol-cm-icon-brace')?.textContent).toBe('📖')
+    expect(element.textContent).toBe('CWRU')
+    expect(element.querySelector('.ol-cm-icon-brace .codicon-references')).not.toBeNull()
   })
 
   it('renders nested tabular content as a table', () => {
@@ -87,7 +87,7 @@ const openMenu = (element: Element) =>
 const pick = (command: string) =>
   act(() => {
     window.dispatchEvent(
-      new CustomEvent('table-menu-command', { detail: command })
+      new CustomEvent('table-menu-command', { detail: { command } })
     )
   })
 
@@ -164,6 +164,7 @@ describe('TabularWidget', () => {
           doc: { length: 22 },
           selection: { main: { anchor: 0, head: 0 } },
           sliceDoc: () => 'lr',
+          field: () => undefined,
         },
       } as never)
       document.body.append(dom)
@@ -615,25 +616,16 @@ A\\
       .toBe(true)
   })
 
-  it('does not show a help button in the table', () => {
-    const { dom, cells } = createWidget()
-    act(() => {
-      cells[0].dispatchEvent(
-        new MouseEvent('mousedown', { bubbles: true, button: 0 })
-      )
-      cells[0].dispatchEvent(
-        new MouseEvent('mouseup', { bubbles: true, button: 0 })
-      )
-    })
-    expect(dom.querySelector('#table-generator-show-help')).toBeNull()
-    expect(dom.querySelector('.table-generator-help-modal')).toBeNull()
-  })
-
-  it('opens the width dialog without dispatching a document mutation', () => {
+  it('asks VS Code for a column width without changing the document', () => {
     const { dom, dispatches } = createWidget()
+    const requests: string[] = []
+    const onRequest = (event: Event) =>
+      requests.push((event as CustomEvent<string>).detail)
+    window.addEventListener('column-width-request', onRequest)
     openMenu(dom.querySelector('.table-generator-cell')!)
     pick('wrap-text')
-    expect(dom.querySelector('.table-generator-width-modal')).not.toBeNull()
+    window.removeEventListener('column-width-request', onRequest)
+    expect(requests).toEqual([''])
     expect(dispatches).toHaveLength(0)
   })
 

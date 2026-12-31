@@ -3,13 +3,6 @@
   --font-size: var(--vscode-editor-font-size, 14px);
   --line-height: 1.6;
   --source-font-family: var(--vscode-editor-font-family, monospace);
-  --font-sans: var(--vscode-font-family, sans-serif);
-  --content-placeholder: var(--vscode-descriptionForeground);
-  --content-placeholder-dark: var(--vscode-descriptionForeground);
-  --spacing-03: 8px;
-  --spacing-10: 32px;
-  --font-size-02: 13px;
-  --font-size-04: 16px;
 }
 
 html,
@@ -31,34 +24,40 @@ body {
   top: 0;
   z-index: 20;
   display: flex;
-  gap: 4px;
+  gap: 2px;
   align-items: center;
   flex-wrap: wrap;
-  padding: 6px 10px;
+  padding: 3px 8px;
   border-bottom: 1px solid var(--vscode-panel-border);
   background: var(--vscode-editor-background);
 }
 
-#toolbar button,
-#toolbar select {
-  min-height: 28px;
-  color: var(--vscode-button-secondaryForeground);
-  background: var(--vscode-button-secondaryBackground);
+/* Like the actions in VS Code's title bars. */
+#toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  color: var(--vscode-icon-foreground);
+  background: transparent;
   border: 1px solid transparent;
-  border-radius: 3px;
-  padding: 3px 8px;
+  border-radius: 5px;
+  font: inherit;
+  cursor: pointer;
 }
 
-#toolbar button:hover,
-#toolbar select:hover {
-  background: var(--vscode-button-secondaryHoverBackground);
+#toolbar button:hover {
+  background: var(--vscode-toolbar-hoverBackground);
 }
 
 #toolbar button.active,
 #toolbar button[aria-pressed='true'] {
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
-  border-color: var(--vscode-focusBorder);
+  color: var(--vscode-inputOption-activeForeground);
+  background: var(--vscode-inputOption-activeBackground);
+  border-color: var(--vscode-inputOption-activeBorder);
 }
 
 #toolbar button:disabled {
@@ -66,10 +65,22 @@ body {
   opacity: 0.45;
 }
 
-#toolbar button:focus-visible,
-#toolbar select:focus-visible {
+#toolbar button:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: 1px;
+  outline-offset: -1px;
+}
+
+#toolbar [data-control='heading'] {
+  justify-content: space-between;
+  min-width: 104px;
+  padding: 0 4px 0 6px;
+}
+
+.toolbar-separator {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--vscode-panel-border);
 }
 
 .toolbar-table-inserter {
@@ -84,11 +95,11 @@ body {
   box-sizing: border-box;
   width: max-content;
   padding: 8px;
-  color: var(--vscode-editorWidget-foreground);
-  background: var(--vscode-editorWidget-background);
-  border: 1px solid var(--vscode-widget-border);
-  border-radius: 4px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+  color: var(--vscode-menu-foreground);
+  background: var(--vscode-menu-background);
+  border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border));
+  border-radius: 5px;
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
 }
 
 .toolbar-table-size-label {
@@ -107,7 +118,8 @@ body {
 #toolbar .toolbar-table-grid-cell {
   box-sizing: border-box;
   width: 18px;
-  min-height: 18px;
+  height: 18px;
+  min-width: 0;
   padding: 0;
   background: var(--vscode-input-background);
   border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
@@ -144,13 +156,6 @@ body {
     var(--vscode-editorGutter-background)
   );
   font-weight: 600;
-}
-
-.material-symbols {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1em;
 }
 
 .visually-hidden {
@@ -226,100 +231,18 @@ body {
 .table-generator-cell-input .cm-editor.cm-editor { outline: none; }
 
 
-.table-generator-dialog-backdrop {
-  position: fixed;
-  z-index: 1000;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  cursor: default;
-  color: var(--vscode-editorWidget-foreground);
-  background: rgb(0 0 0 / 35%);
-  font-family: var(--vscode-font-family);
-}
-
-.table-generator-dialog {
-  box-sizing: border-box;
-  width: min(520px, 100%);
-  max-height: calc(100vh - 48px);
-  padding: 20px;
-  overflow: auto;
-  color: var(--vscode-editorWidget-foreground);
-  background: var(--vscode-editorWidget-background);
-  border: 1px solid var(--vscode-widget-border);
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
-}
-
-.table-generator-dialog h2 {
-  margin: 0 0 16px;
-  font-size: 18px;
-}
-
-.table-generator-dialog h3 {
-  margin: 16px 0 4px;
-  font-size: 14px;
-}
-
-.table-generator-dialog p {
-  margin: 8px 0;
-}
-
-.table-generator-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 20px;
-}
-
-.table-generator-dialog button {
-  padding: 5px 12px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
-  border: 1px solid transparent;
-  border-radius: 3px;
-}
-
-.table-generator-dialog button:hover {
-  background: var(--vscode-button-hoverBackground);
-}
-
-.table-generator-width-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px;
-  gap: 12px;
-}
-
-.table-generator-width-fields label {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.table-generator-width-fields input,
-.table-generator-width-fields select {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 28px;
-  padding: 3px 6px;
-  color: var(--vscode-input-foreground);
-  background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border);
-}
-
-.table-generator-width-help {
-  color: var(--vscode-descriptionForeground);
-  font-size: 12px;
-}
-
 .ol-cm-graphics-edit-button {
+  display: inline-flex;
+  padding: 4px;
   cursor: pointer;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
   border: 0;
-  border-radius: 3px;
+  border-radius: 4px;
+}
+
+.ol-cm-graphics-edit-button:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
 }
 
 .latex-listing-preview {
@@ -328,7 +251,7 @@ body {
   color: var(--vscode-editor-foreground);
   background: var(--vscode-textCodeBlock-background);
   border: 1px solid var(--vscode-panel-border);
-  border-radius: 6px;
+  border-radius: 4px;
   overflow: hidden;
   user-select: none;
 }
@@ -353,7 +276,7 @@ body {
 .latex-listing-preview-overflow,
 .latex-listing-preview-message {
   color: var(--vscode-descriptionForeground);
-  font-family: var(--font-sans);
+  font-family: var(--vscode-font-family);
   font-size: 12px;
 }
 
@@ -368,9 +291,22 @@ body {
 }
 
 .notification {
-  padding: 12px;
-  border: 1px solid var(--vscode-panel-border);
-  background: var(--vscode-textBlockQuote-background);
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  border-radius: 4px;
+  background: var(--vscode-editorWidget-background);
+}
+
+.notification p {
+  margin: 0 0 4px;
+}
+
+.notification > .codicon {
+  color: var(--vscode-notificationsInfoIcon-foreground);
 }
 
 .ol-cm-math-error,
@@ -416,11 +352,11 @@ body {
   gap: 12px;
   width: min(520px, 100%);
   padding: 20px;
-  color: var(--vscode-editor-foreground);
+  color: var(--vscode-editorWidget-foreground);
   background: var(--vscode-editorWidget-background);
-  border: 1px solid var(--vscode-editorWidget-border);
+  border: 1px solid var(--vscode-widget-border);
   border-radius: 6px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 28px var(--vscode-widget-shadow);
 }
 
 .latex-figure-dialog h2 {
@@ -437,7 +373,8 @@ body {
   padding: 7px;
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
 }
 
 .latex-figure-dialog textarea {
@@ -454,35 +391,25 @@ body {
 
 .latex-figure-dialog button {
   padding: 6px 12px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
   border: 0;
-  border-radius: 3px;
-}
-.material-symbols {
-  font-family: 'Material Symbols Rounded';
-  font-weight: normal;
-  font-style: normal;
-  font-size: 20px;
-  font-variation-settings:
-    'FILL' 1,
-    'wght' 400,
-    'GRAD' 0,
-    'opsz' 20;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  font-feature-settings: 'liga';
-  -webkit-font-smoothing: antialiased;
+  border-radius: 2px;
 }
 
-@font-face {
-  font-family: 'Material Symbols Rounded';
-  font-style: normal;
-  font-weight: 400;
-  font-display: block;
-  src: url('./assets/MaterialSymbolsRoundedSlice.woff2') format('woff2');
+.latex-figure-dialog button:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.latex-figure-dialog button[type='submit'] {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+
+.latex-figure-dialog button[type='submit']:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.latex-figure-dialog :focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
 }

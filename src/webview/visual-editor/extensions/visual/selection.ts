@@ -98,6 +98,22 @@ export const mouseDownEffect = StateEffect.define<boolean>()
 export const hasMouseDownEffect = hasEffect(mouseDownEffect)
 export const updateHasMouseDownEffect = updateHasEffect(mouseDownEffect)
 
+/** Records that a table is in use, which does not move the caret. */
+export const tableInUseEffect = StateEffect.define<void>()
+
+/** Whether the caret was left behind for a table, until it moves again. */
+export const tableInUse = StateField.define<boolean>({
+  create: () => false,
+  update(value, tr) {
+    for (const effect of tr.effects) {
+      if (effect.is(tableInUseEffect)) return true
+      // A click in the text can leave the caret where it was.
+      if (effect.is(mouseDownEffect) && effect.value) return false
+    }
+    return tr.selection ? false : value
+  },
+})
+
 /**
  * A listener for mousedown and mouseup events, dispatching an event
  * to record the current mousedown status, which is stored in a state field.

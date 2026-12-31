@@ -12,7 +12,6 @@ import { TableUIProvider } from './contexts/ui-context'
 import { AddButtons } from './add-buttons'
 import { TableContextMenu } from './toolbar/context-menu'
 import { Table } from './table'
-import { TableDialogs } from './dialogs'
 
 export type TabularProps = {
   view: EditorView
@@ -52,7 +51,6 @@ function TabularBody({
       <Table />
       <AddButtons />
       <TableContextMenu />
-      <TableDialogs />
     </>
   )
 }

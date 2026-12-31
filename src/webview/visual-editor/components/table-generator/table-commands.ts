@@ -12,7 +12,7 @@ import {
   type ParsedTableData,
   type TableEnvironmentData,
 } from './utils'
-import type { WidthSelection } from './toolbar/column-width-modal/column-width'
+import type { WidthSelection } from './column-width'
 
 export { BorderTheme }
 

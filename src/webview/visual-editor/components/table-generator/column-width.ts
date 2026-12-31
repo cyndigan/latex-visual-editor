@@ -7,9 +7,6 @@ export type AbsoluteWidthUnits = 'mm' | 'cm' | 'in' | 'pt'
 export type RelativeWidthCommand = 'linewidth' | 'textwidth' | 'columnwidth'
 export type WidthUnit = AbsoluteWidthUnits | '%' | 'custom'
 
-const ABSOLUTE_UNITS = ['mm', 'cm', 'in', 'pt'] as const
-export const UNITS: WidthUnit[] = ['%', ...ABSOLUTE_UNITS, 'custom']
-
 type PercentageWidth = {
   unit: '%'
   width: number
@@ -27,3 +24,15 @@ type AbsoluteWidth = {
 }
 
 export type WidthSelection = PercentageWidth | CustomWidth | AbsoluteWidth
+
+/** Reads a typed width. A number without a unit is a percentage. */
+export function parseColumnWidth(text: string): WidthSelection {
+  const match = /^\s*(\d*\.?\d+)\s*(%|mm|cm|in|pt)?\s*$/.exec(text)
+  if (!match) return { unit: 'custom', width: text.trim() }
+  const unit = (match[2] ?? '%') as '%' | AbsoluteWidthUnits
+  return { unit, width: Number(match[1]) }
+}
+
+export function formatColumnWidth(size: WidthSelection): string {
+  return size.unit === 'custom' ? size.width : `${size.width}${size.unit}`
+}

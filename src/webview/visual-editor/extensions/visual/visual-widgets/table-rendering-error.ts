@@ -1,6 +1,6 @@
 import { EditorView, WidgetType } from '@codemirror/view'
 import { SyntaxNode } from '@lezer/common'
-import { materialIcon } from '../../../../adapters/materialIcon'
+import { codicon } from '../../../../adapters/codicon'
 
 export class TableRenderingErrorWidget extends WidgetType {
   private hasTableNode: boolean
@@ -11,16 +11,10 @@ export class TableRenderingErrorWidget extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const warning = document.createElement('div')
-    warning.classList.add('notification', 'notification-type-info')
+    warning.classList.add('notification')
     warning.role = 'alert'
-    const icon = document.createElement('div')
-    icon.classList.add('notification-icon')
-    icon.appendChild(materialIcon('info'))
-    warning.appendChild(icon)
-    const messageWrapper = document.createElement('div')
-    messageWrapper.classList.add('notification-content-and-cta')
+    warning.appendChild(codicon('info'))
     const message = document.createElement('div')
-    message.classList.add('notification-content')
     const messageHeader = document.createElement('p')
     const messageHeaderInner = document.createElement('strong')
     messageHeaderInner.textContent = view.state.phrase(
@@ -33,8 +27,7 @@ export class TableRenderingErrorWidget extends WidgetType {
     )
     message.appendChild(messageHeader)
     message.appendChild(messageBody)
-    messageWrapper.appendChild(message)
-    warning.appendChild(messageWrapper)
+    warning.appendChild(message)
     const element = document.createElement('div')
     element.classList.add('table-generator', 'table-generator-error-container')
     element.appendChild(warning)

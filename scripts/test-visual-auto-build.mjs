@@ -97,7 +97,7 @@ try {
   const initialPdfTime = (await stat(pdf)).mtimeMs
 
   await window
-    .locator('.editor-actions [aria-label="Toggle Visual Editor"]')
+    .locator('.editor-actions [aria-label^="Toggle Visual Editor"]')
     .first()
     .click()
   const frame = await findFrameWithSelector(window, '.cm-content')

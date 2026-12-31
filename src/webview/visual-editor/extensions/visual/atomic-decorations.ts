@@ -12,6 +12,8 @@ import {
   hasMouseDownEffect,
   mouseDownEffect,
   selectionIntersects,
+  tableInUse,
+  tableInUseEffect,
   extendBackwardsOverEmptyLines,
   extendForwardsOverEmptyLines,
 } from './selection'
@@ -106,7 +108,11 @@ function shouldDecorate(
   state: EditorState,
   extents: { from: number; to: number }
 ) {
-  return state.readOnly || !selectionIntersects(state.selection, extents)
+  return (
+    state.readOnly ||
+    state.field(tableInUse) ||
+    !selectionIntersects(state.selection, extents)
+  )
 }
 
 function shouldDecorateFromLineEdges(
@@ -692,7 +698,7 @@ export const atomicDecorations = (options: Options) => {
 
             decorations.push(
               ...decorateArgumentBraces(
-                new IconBraceWidget('📚'),
+                new IconBraceWidget('book'),
                 argumentNode,
                 nodeRef.from
               )
@@ -710,7 +716,7 @@ export const atomicDecorations = (options: Options) => {
             const isEmpty = argumentNode?.from === argumentNode?.to
             decorations.push(
               ...decorateArgumentBraces(
-                new IconBraceWidget(isEmpty ? '🏷{' : '🏷'),
+                new IconBraceWidget('tag', isEmpty ? '{' : ''),
                 argumentNode,
                 nodeRef.from,
                 true,
@@ -729,7 +735,7 @@ export const atomicDecorations = (options: Options) => {
 
             decorations.push(
               ...decorateArgumentBraces(
-                new IconBraceWidget('🏷'),
+                new IconBraceWidget('tag'),
                 argumentNode,
                 nodeRef.from
               )
@@ -748,7 +754,7 @@ export const atomicDecorations = (options: Options) => {
 
             decorations.push(
               ...decorateArgumentBraces(
-                new IconBraceWidget('📖'),
+                new IconBraceWidget('references'),
                 argumentNode,
                 nodeRef.from
               )
@@ -777,7 +783,7 @@ export const atomicDecorations = (options: Options) => {
               ?.getChild('FilePathArgument')
             decorations.push(
               ...decorateArgumentBraces(
-                new IconBraceWidget('🔗'),
+                new IconBraceWidget('link'),
                 argumentNode,
                 nodeRef.from
               )
@@ -795,7 +801,7 @@ export const atomicDecorations = (options: Options) => {
               if (contentNode.to - contentNode.from > 2) {
                 decorations.push(
                   Decoration.replace({
-                    widget: new IconBraceWidget('🔗'),
+                    widget: new IconBraceWidget('link'),
                   }).range(nodeRef.from, contentNode.from + 1)
                 )
 
@@ -1381,6 +1387,7 @@ export const atomicDecorations = (options: Options) => {
   }
 
   return [
+    tableInUse,
     StateField.define<{
       mousedown: boolean
       decorations: DecorationSet
@@ -1422,7 +1429,10 @@ export const atomicDecorations = (options: Options) => {
         } else if (
           // Explicit refreshes are programmatic and must also recover a stale
           // mousedown state after a widget replaces itself from a popup action.
-          tr.effects.some(effect => effect.is(refreshAtomicDecorations)) ||
+          tr.effects.some(
+            effect =>
+              effect.is(refreshAtomicDecorations) || effect.is(tableInUseEffect)
+          ) ||
           (!value.mousedown &&
             (tree !== value.previousTree ||
               tr.selection ||

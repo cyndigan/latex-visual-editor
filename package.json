@@ -2,7 +2,7 @@
   "name": "latex-visual-editor",
   "displayName": "LaTeX Visual Editor",
   "description": "A Visual LaTeX editor, inspired by Overleaf's visual editor.",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "icon": "assets/icon.png",
   "publisher": "cyndigan",
   "license": "AGPL-3.0-only",
@@ -265,9 +265,39 @@
         "command": "latexVisualEditor.table.delete-table",
         "title": "Delete Table",
         "category": "LaTeX Table"
+      },
+      {
+        "command": "latexVisualEditor.heading.text",
+        "title": "Text"
+      },
+      {
+        "command": "latexVisualEditor.heading.part",
+        "title": "Part"
+      },
+      {
+        "command": "latexVisualEditor.heading.chapter",
+        "title": "Chapter"
+      },
+      {
+        "command": "latexVisualEditor.heading.section",
+        "title": "Section"
+      },
+      {
+        "command": "latexVisualEditor.heading.subsection",
+        "title": "Subsection"
+      },
+      {
+        "command": "latexVisualEditor.heading.subsubsection",
+        "title": "Subsubsection"
       }
     ],
     "keybindings": [
+      {
+        "command": "latexVisualEditor.toggle",
+        "key": "ctrl+e",
+        "mac": "cmd+e",
+        "when": "resourceExtname == .tex && (editorTextFocus || activeCustomEditorId == latexVisualEditor.editor)"
+      },
       {
         "command": "latexVisualEditor.consumeShortcut",
         "key": "ctrl+a",
@@ -558,6 +588,30 @@
         {
           "command": "latexVisualEditor.table.delete-table",
           "when": "false"
+        },
+        {
+          "command": "latexVisualEditor.heading.text",
+          "when": "false"
+        },
+        {
+          "command": "latexVisualEditor.heading.part",
+          "when": "false"
+        },
+        {
+          "command": "latexVisualEditor.heading.chapter",
+          "when": "false"
+        },
+        {
+          "command": "latexVisualEditor.heading.section",
+          "when": "false"
+        },
+        {
+          "command": "latexVisualEditor.heading.subsection",
+          "when": "false"
+        },
+        {
+          "command": "latexVisualEditor.heading.subsubsection",
+          "when": "false"
         }
       ],
       "webview/context": [
@@ -625,6 +679,36 @@
           "command": "latexVisualEditor.table.delete-table",
           "group": "3_delete@2",
           "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexTable'"
+        },
+        {
+          "command": "latexVisualEditor.heading.text",
+          "group": "1_heading@0",
+          "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexHeading'"
+        },
+        {
+          "command": "latexVisualEditor.heading.part",
+          "group": "1_heading@1",
+          "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexHeading'"
+        },
+        {
+          "command": "latexVisualEditor.heading.chapter",
+          "group": "1_heading@2",
+          "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexHeading'"
+        },
+        {
+          "command": "latexVisualEditor.heading.section",
+          "group": "1_heading@3",
+          "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexHeading'"
+        },
+        {
+          "command": "latexVisualEditor.heading.subsection",
+          "group": "1_heading@4",
+          "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexHeading'"
+        },
+        {
+          "command": "latexVisualEditor.heading.subsubsection",
+          "group": "1_heading@5",
+          "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexHeading'"
         }
       ],
       "latexVisualEditor.table.align": [
@@ -770,6 +854,7 @@
     "@lezer/highlight": "^1.2.1",
     "@lezer/lr": "^1.4.2",
     "@overleaf/o-error": "^3.4.0",
+    "@vscode/codicons": "^0.0.45",
     "jsonc-parser": "^3.3.1",
     "lodash": "^4.17.21",
     "mathjax": "^4.1.2",

@@ -1,4 +1,5 @@
 import { cp, readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
@@ -7,6 +8,15 @@ const manifest = JSON.parse(await readFile('package.json', 'utf8'))
 const extensionId = `${manifest.publisher}.${manifest.name}-${manifest.version}`
 const installedRoot = join(homedir(), '.vscode', 'extensions', extensionId)
 const installedDist = join(installedRoot, 'dist')
+
+// Copying would create the folder, which VS Code does not load on its own.
+if (!existsSync(join(installedRoot, 'package.json'))) {
+  console.error(
+    `Version ${manifest.version} is not installed. Run "npm run package" and ` +
+      'then "code --install-extension <file>.vsix".'
+  )
+  process.exit(1)
+}
 
 await cp('dist', installedDist, { recursive: true })
 

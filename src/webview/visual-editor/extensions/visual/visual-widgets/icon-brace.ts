@@ -1,7 +1,9 @@
 import { WidgetType } from '@codemirror/view'
+import { codicon } from '../../../../adapters/codicon'
 
 export class IconBraceWidget extends WidgetType {
-  constructor(private content = '') {
+  /** `icon` names a codicon, and `suffix` is text shown after it. */
+  constructor(private icon: string, private suffix = '') {
     super()
   }
 
@@ -9,7 +11,7 @@ export class IconBraceWidget extends WidgetType {
     const element = document.createElement('span')
     element.classList.add('ol-cm-brace')
     element.classList.add('ol-cm-icon-brace')
-    element.textContent = this.content
+    element.append(codicon(this.icon), this.suffix)
     return element
   }
 
@@ -18,11 +20,11 @@ export class IconBraceWidget extends WidgetType {
   }
 
   eq(widget: IconBraceWidget) {
-    return widget.content === this.content
+    return widget.icon === this.icon && widget.suffix === this.suffix
   }
 
   updateDOM(element: HTMLElement): boolean {
-    element.textContent = this.content
+    element.replaceChildren(codicon(this.icon), this.suffix)
     return true
   }
 

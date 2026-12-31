@@ -22,7 +22,7 @@ export function AddButtons() {
       onMouseDown={event => event.preventDefault()}
       onClick={() => requestAction({ type: 'edit', row, column })}
     >
-      +
+      <span className="codicon codicon-add" aria-hidden />
     </button>
   )
   return (

@@ -1,3 +1,4 @@
+import '@vscode/codicons/dist/codicon.css'
 import './editor.css'
 
 import { autocompletion } from '@codemirror/autocomplete'
@@ -39,6 +40,8 @@ import type {
   WebviewToHostMessage,
   WorkspaceMetadata,
 } from '../shared/messages'
+import { HEADING_LEVELS } from '../shared/headingLevels'
+import { codicon } from './adapters/codicon'
 import { DocumentSync } from './documentSync'
 import { createStateWithHistory, matchingHistory, saveHistory } from './savedHistory'
 import type { ReferencePreview } from '../shared/references'
@@ -69,7 +72,10 @@ import { listItemMarker } from './visual-editor/extensions/visual/list-item-mark
 import { markDecorations } from './visual-editor/extensions/visual/mark-decorations'
 import { visualLineNumbers } from './visual-editor/extensions/visual/line-numbers'
 import { pasteHtml } from './visual-editor/extensions/visual/paste-html'
-import { mousedown } from './visual-editor/extensions/visual/selection'
+import {
+  mousedown,
+  tableInUse,
+} from './visual-editor/extensions/visual/selection'
 import {
   mapCursor,
   restoreCursor,
@@ -201,6 +207,16 @@ window.addEventListener('table-formatting-changed', event => {
 /** The cursor in the source, also while it is inside a table or title. */
 let cursor = { anchor: 0, head: 0 }
 
+window.addEventListener('column-width-request', event => {
+  const value = (event as CustomEvent<string>).detail
+  // A closing menu gives the webview the focus back, which would dismiss the
+  // input box if it were already open.
+  window.setTimeout(
+    () => vscode.postMessage({ type: 'requestColumnWidth', value }),
+    200
+  )
+})
+
 window.addEventListener('nested-cursor', event => {
   const position = (event as CustomEvent<number>).detail
   cursor = { anchor: position, head: position }
@@ -223,7 +239,7 @@ window.addEventListener('table-mutated', event => {
     const selection = view.state.selection.main
     const intersects =
       range.from <= selection.to && range.to >= selection.from
-    if (intersects) {
+    if (intersects && !view.state.field(tableInUse, false)) {
       const position =
         range.from > 0
           ? range.from - 1
@@ -331,8 +347,12 @@ window.addEventListener('message', event => {
       else if (view && runFoldingCommand(message.command, view)) break
       else if (message.command === 'tableAction') {
         window.dispatchEvent(
-          new CustomEvent('table-menu-command', { detail: message.action })
+          new CustomEvent('table-menu-command', {
+            detail: { command: message.action, value: message.value },
+          })
         )
+      } else if (message.command === 'setHeading') {
+        if (view && message.action) setSectionHeadingLevel(view, message.action)
       } else if (message.command === 'syncState' && view && message.requestId) {
         // Text being typed in a cell belongs to the document.
         window.dispatchEvent(new CustomEvent('commit-cell-edit'))
@@ -431,7 +451,9 @@ function createEditor(
       documentHistory.of(stepDocumentHistory),
       EditorView.lineWrapping,
       visualLineNumbers,
-      foldGutter({ openText: '▾', closedText: '▸' }),
+      foldGutter({
+        markerDOM: open => codicon(open ? 'chevron-down' : 'chevron-right'),
+      }),
       highlightCurrentLineNumber,
       lineFlash,
       EditorView.contentAttributes.of({ 'aria-label': 'Visual Editor editing' }),
@@ -899,31 +921,19 @@ function createToolbar(): void {
   const toolbar = document.querySelector('#toolbar') as HTMLElement
   toolbar.replaceChildren()
 
-  const heading = document.createElement('select')
-  heading.setAttribute('aria-label', 'Heading level')
-  for (const [label, value] of [
-    ['Text', 'text'],
-    ['Part', 'part'],
-    ['Chapter', 'chapter'],
-    ['Section', 'section'],
-    ['Subsection', 'subsection'],
-    ['Subsubsection', 'subsubsection'],
-  ]) {
-    const option = document.createElement('option')
-    option.textContent = label
-    option.value = value
-    heading.append(option)
-  }
-  heading.addEventListener('change', () => {
-    if (view) setSectionHeadingLevel(view, heading.value)
+  addButton(toolbar, 'Heading level', 'chevron-down', openHeadingMenu, 'heading')
+  const heading = toolbarButton('heading')!
+  heading.setAttribute('aria-haspopup', 'menu')
+  heading.dataset.vscodeContext = JSON.stringify({
+    webviewSection: 'latexHeading',
+    preventDefaultContextMenuItems: true,
   })
-  heading.dataset.control = 'heading'
-  toolbar.append(heading)
-
+  setHeadingLabel('text')
+  addSeparator(toolbar)
   addButton(
     toolbar,
     'Bold',
-    'B',
+    'bold',
     () => runFormatting('\\textbf'),
     'bold',
     true
@@ -931,7 +941,7 @@ function createToolbar(): void {
   addButton(
     toolbar,
     'Italic',
-    'I',
+    'italic',
     () => runFormatting('\\textit'),
     'italic',
     true
@@ -939,15 +949,16 @@ function createToolbar(): void {
   addButton(
     toolbar,
     'Quote',
-    '“”',
+    'quote',
     () => run(toggleRanges('\\say')),
     'quote',
     true
   )
+  addSeparator(toolbar)
   addButton(
     toolbar,
     'Bullet list',
-    '•',
+    'list-unordered',
     () =>
       run(editor => {
         toggleListForRanges('itemize')(editor)
@@ -959,7 +970,7 @@ function createToolbar(): void {
   addButton(
     toolbar,
     'Numbered list',
-    '1.',
+    'list-ordered',
     () =>
       run(editor => {
         toggleListForRanges('enumerate')(editor)
@@ -968,8 +979,33 @@ function createToolbar(): void {
     'numbered-list',
     true
   )
-  addButton(toolbar, 'Figure', 'Image', openImagePicker)
+  addSeparator(toolbar)
+  addButton(toolbar, 'Figure', 'file-media', openImagePicker)
   addTableInserter(toolbar)
+}
+
+/**
+ * Opens VS Code's menu below the heading button, as a right-click would.
+ */
+function openHeadingMenu(): void {
+  const button = toolbarButton('heading')!
+  const { left, bottom } = button.getBoundingClientRect()
+  button.dispatchEvent(
+    new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: left,
+      clientY: bottom,
+    })
+  )
+}
+
+function setHeadingLabel(level: string): void {
+  const label = HEADING_LEVELS.find(([value]) => value === level)?.[1]
+  toolbarButton('heading')?.replaceChildren(
+    label ?? 'Text',
+    codicon('chevron-down')
+  )
 }
 
 /**
@@ -985,7 +1021,7 @@ function addTableInserter(parent: HTMLElement): void {
   trigger.setAttribute('aria-label', 'Table')
   trigger.setAttribute('aria-haspopup', 'grid')
   trigger.setAttribute('aria-expanded', 'false')
-  trigger.textContent = 'Table'
+  trigger.append(codicon('table'))
 
   const popup = document.createElement('div')
   popup.id = 'toolbar-table-menu'
@@ -1090,7 +1126,7 @@ function addTableInserter(parent: HTMLElement): void {
 function addButton(
   parent: HTMLElement,
   label: string,
-  text: string,
+  icon: string,
   action: () => void,
   control?: string,
   toggle = false
@@ -1099,12 +1135,19 @@ function addButton(
   button.type = 'button'
   button.title = label
   button.setAttribute('aria-label', label)
-  button.textContent = text
+  button.append(codicon(icon))
   if (control) button.dataset.control = control
   if (toggle) button.setAttribute('aria-pressed', 'false')
   button.addEventListener('mousedown', event => event.preventDefault())
   button.addEventListener('click', action)
   parent.append(button)
+}
+
+function addSeparator(parent: HTMLElement): void {
+  const separator = document.createElement('div')
+  separator.className = 'toolbar-separator'
+  separator.setAttribute('role', 'separator')
+  parent.append(separator)
 }
 
 /**
@@ -1458,12 +1501,7 @@ function updateToolbarState(): void {
   setToolbarToggle('bullet-list', listType === 'itemize')
   setToolbarToggle('numbered-list', listType === 'enumerate')
 
-  const heading = document.querySelector<HTMLSelectElement>(
-    '#toolbar [data-control="heading"]'
-  )
-  if (heading) {
-    heading.value = findCurrentSectionHeadingLevel(state)?.level ?? 'text'
-  }
+  setHeadingLabel(findCurrentSectionHeadingLevel(state)?.level ?? 'text')
 }
 
 function setToolbarToggle(control: string, active: boolean): void {

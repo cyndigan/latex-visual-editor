@@ -30,6 +30,14 @@ The webview and the extension host talk only through the messages in
 - Playwright with Chrome, to check behaviour in a real browser
 - LaTeX Workshop, only for build and SyncTeX features
 
+## Branches
+
+Never work on `main`. Before changing files there, create `release/x.y.z`, by
+default the next minor version. On a release branch, stay on it.
+
+Do not change the version number. That happens only when releasing
+([release workflow](.claude/rules/release-workflow.md)).
+
 ## After modifying code
 
 Refresh the webview, so that the change can be tried in VS Code:
@@ -40,13 +48,22 @@ npm run refresh:webviews
 
 This builds the extension, copies `dist/` over the installed copy in
 `~/.vscode/extensions`, and reloads the open visual editors. The installed
-version must match the one in `package.json`.
+version must match the one in `package.json`. If it doesn't, install it, then
+run **Developer: Reload Window**:
+
+```sh
+npm run build && npm run package
+code --install-extension latex-visual-editor-x.y.z.vsix --force
+```
 
 If the change touches the extension host (`src/extension*`, `src/shared/` as
 used by the host, or `package.json`), also run
 **Developer: Reload Window**.
 
 ## Testing
+
+Run the codebase tests only when releasing
+([release workflow](.claude/rules/release-workflow.md)).
 
 ```sh
 npm run typecheck   # tsc

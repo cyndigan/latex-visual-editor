@@ -27,15 +27,6 @@ export const visualHighlightStyle = syntaxHighlighting(
   ])
 )
 
-const graphicsErrorColorTheme = EditorView.baseTheme({
-  '&dark .ol-cm-graphics-loading-error': {
-    '--graphics-loading-error-color': 'var(--content-placeholder-dark)',
-  },
-  '&light .ol-cm-graphics-loading-error': {
-    '--graphics-loading-error-color': 'var(--content-placeholder)',
-  },
-})
-
 const mainVisualTheme = EditorView.theme({
   // CodeMirror measures its lines again when the height of the content changes,
   // for example after an equation renders. So the content must not be stretched
@@ -80,9 +71,6 @@ const mainVisualTheme = EditorView.theme({
     color: 'var(--vscode-editorLineNumber-foreground)',
     backgroundColor: 'var(--vscode-editorGutter-background)',
     borderRight: 'none',
-  },
-  '.cm-tooltip': {
-    fontSize: 'calc(var(--font-size) * 1.15) !important',
   },
   '.ol-cm-link-text': {
     textDecoration: 'underline',
@@ -157,12 +145,12 @@ const mainVisualTheme = EditorView.theme({
   '.ol-cm-toc': {
     padding: '0.5em 0 1em',
     cursor: 'default',
-    fontFamily: 'var(--vscode-font-family, sans-serif)',
+    fontFamily: 'var(--vscode-font-family)',
   },
   '.ol-cm-toc-card': {
-    border: '1px solid var(--vscode-panel-border, rgba(125, 125, 125, 0.3))',
-    borderRadius: '8px',
-    padding: '1em 1.5em 1.5em',
+    border: '1px solid var(--vscode-panel-border)',
+    borderRadius: '4px',
+    padding: '0.75em 1em 1em',
   },
   '.ol-cm-toc-heading': {
     fontSize: '1.4em',
@@ -183,7 +171,7 @@ const mainVisualTheme = EditorView.theme({
     textAlign: 'left',
     cursor: 'pointer',
     '&:hover': {
-      backgroundColor: 'rgba(125, 125, 125, 0.12)',
+      backgroundColor: 'var(--vscode-list-hoverBackground)',
     },
   },
   '.ol-cm-toc-number': {
@@ -192,12 +180,13 @@ const mainVisualTheme = EditorView.theme({
     paddingRight: '0.5em',
     opacity: 0.6,
   },
-  '.ol-cm-icon-brace': {
-    filter: 'grayscale(1)',
+  '.ol-cm-icon-brace .codicon': {
+    fontSize: '0.9em',
+    verticalAlign: 'middle',
     marginRight: '2px',
   },
   '.ol-cm-indicator': {
-    color: 'rgba(125, 125, 125, 0.5)',
+    color: 'var(--vscode-descriptionForeground)',
   },
   '.ol-cm-begin': {
     fontFamily: 'var(--source-font-family)',
@@ -213,7 +202,8 @@ const mainVisualTheme = EditorView.theme({
     minHeight: '1em',
     textAlign: 'center',
     justifyContent: 'center',
-    background: `linear-gradient(180deg, rgba(0,0,0,0) calc(50% - 1px), rgba(192,192,192,1) calc(50%), rgba(0,0,0,0) calc(50% + 1px))`,
+    background:
+      'linear-gradient(transparent calc(50% - 1px), var(--vscode-panel-border) 50%, transparent calc(50% + 1px))',
   },
   '.ol-cm-environment-top': {
     paddingTop: '1em',
@@ -223,22 +213,18 @@ const mainVisualTheme = EditorView.theme({
   },
   '.ol-cm-environment-first-line': {
     paddingTop: '0.5em !important',
-    borderTopLeftRadius: '8px',
-    borderTopRightRadius: '8px',
+    borderTopLeftRadius: '4px',
+    borderTopRightRadius: '4px',
   },
   '.ol-cm-environment-last-line': {
     paddingBottom: '1em !important',
-    borderBottomLeftRadius: '8px',
-    borderBottomRightRadius: '8px',
+    borderBottomLeftRadius: '4px',
+    borderBottomRightRadius: '4px',
   },
   '.ol-cm-environment-figure.ol-cm-environment-line, .ol-cm-environment-subfigure.ol-cm-environment-line, .ol-cm-environment-table.ol-cm-environment-line':
     {
-      backgroundColor: 'rgba(125, 125, 125, 0.05)',
+      backgroundColor: 'var(--vscode-textBlockQuote-background)',
       padding: '0 12px',
-    },
-  '.ol-cm-environment-figure.ol-cm-environment-last-line, .ol-cm-environment-subfigure.ol-cm-environment-last-line, .ol-cm-environment-table.ol-cm-environment-last-line, .ol-cm-preamble-line.ol-cm-environment-last-line':
-    {
-      boxShadow: '0 2px 5px -3px rgb(125, 125, 125, 0.5)',
     },
   '.ol-cm-environment-theorem-plain': {
     fontStyle: 'italic',
@@ -247,14 +233,15 @@ const mainVisualTheme = EditorView.theme({
     fontStyle: 'italic',
   },
   '.ol-cm-environment-quote-block.ol-cm-environment-line': {
-    borderLeft: '4px solid rgba(125, 125, 125, 0.25)',
+    borderLeft: '4px solid var(--vscode-textBlockQuote-border)',
     paddingLeft: '1em',
     borderRadius: '0',
   },
   '.ol-cm-environment-padding': {
     flex: 1,
     height: '1px',
-    background: `linear-gradient(180deg, rgba(0,0,0,0) calc(50% - 1px), rgba(192,192,192,1) calc(50%), rgba(0,0,0,0) calc(50% + 1px))`,
+    background:
+      'linear-gradient(transparent calc(50% - 1px), var(--vscode-panel-border) 50%, transparent calc(50% + 1px))',
   },
   '.ol-cm-environment-name': {
     padding: '0 1em',
@@ -315,11 +302,11 @@ const mainVisualTheme = EditorView.theme({
     fontSize: '1em',
   },
   '.ol-cm-divider': {
-    borderBottom: '1px solid rgba(125, 125, 125, 0.1)',
+    borderBottom: '1px solid var(--vscode-panel-border)',
     padding: '0.5em 6px',
     '&.ol-cm-frame-widget': {
       borderBottom: 'none',
-      borderTop: '1px solid rgba(125, 125, 125, 0.1)',
+      borderTop: '1px solid var(--vscode-panel-border)',
     },
   },
   '.ol-cm-command-textbf': {
@@ -418,14 +405,14 @@ const mainVisualTheme = EditorView.theme({
   '.ol-cm-environment-verbatim.ol-cm-environment-top + .ol-cm-environment-verbatim.ol-cm-environment-line, .ol-cm-environment-lstlisting.ol-cm-environment-top + .ol-cm-environment-lstlisting.ol-cm-environment-line, .ol-cm-environment-minted.ol-cm-environment-top + .ol-cm-environment-minted.ol-cm-environment-line':
     {
       borderTop: '1px solid var(--vscode-panel-border)',
-      borderTopLeftRadius: '6px',
-      borderTopRightRadius: '6px',
+      borderTopLeftRadius: '4px',
+      borderTopRightRadius: '4px',
     },
   '.ol-cm-environment-verbatim.ol-cm-environment-line:has(+ .ol-cm-environment-verbatim.ol-cm-environment-bottom), .ol-cm-environment-lstlisting.ol-cm-environment-line:has(+ .ol-cm-environment-lstlisting.ol-cm-environment-bottom), .ol-cm-environment-minted.ol-cm-environment-line:has(+ .ol-cm-environment-minted.ol-cm-environment-bottom)':
     {
       borderBottom: '1px solid var(--vscode-panel-border)',
-      borderBottomLeftRadius: '6px',
-      borderBottomRightRadius: '6px',
+      borderBottomLeftRadius: '4px',
+      borderBottomRightRadius: '4px',
     },
   '.ol-cm-lstinputlisting-line': {
     boxSizing: 'border-box',
@@ -485,19 +472,19 @@ const mainVisualTheme = EditorView.theme({
     height: '300px', // guess that the height is the same as the max width
   },
   '.ol-cm-graphics-error': {
-    border: '1px solid red',
+    border: '1px solid var(--vscode-errorForeground)',
     padding: '8px',
   },
   '.ol-cm-graphics-loading-error': {
-    color: 'var(--graphics-loading-error-color)',
+    color: 'var(--vscode-descriptionForeground)',
     minHeight: '300px',
     textAlign: 'left',
-    fontFamily: 'var(--font-sans)',
+    fontFamily: 'var(--vscode-font-family)',
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'center',
-    gap: 'var(--spacing-03)',
-    padding: '0 var(--spacing-10)',
+    gap: '8px',
+    padding: '0 32px',
     maxWidth: '500px',
     margin: '0 auto',
   },
@@ -506,11 +493,11 @@ const mainVisualTheme = EditorView.theme({
       display: 'block',
     },
   '.ol-cm-graphics-loading-error-title': {
-    fontSize: 'var(--font-size-04)',
+    fontSize: '16px',
     fontWeight: '600',
   },
   '.ol-cm-graphics-loading-error-subtitle': {
-    fontSize: 'var(--font-size-02)',
+    fontSize: '13px',
   },
   '.ol-cm-environment-centered .ol-cm-graphics': {
     margin: '0 auto',
@@ -526,13 +513,13 @@ const mainVisualTheme = EditorView.theme({
   },
   '.ol-cm-preamble-widget, .ol-cm-end-document-widget': {
     padding: '0.25em 1em',
-    borderRadius: '8px',
-    fontFamily: 'var(--font-sans)',
-    fontSize: '14px',
+    borderRadius: '4px',
+    fontFamily: 'var(--vscode-font-family)',
+    fontSize: 'var(--vscode-font-size)',
     '.ol-cm-preamble-expanded &': {
       borderBottomLeftRadius: '0',
       borderBottomRightRadius: '0',
-      borderBottom: '1px solid rgba(125, 125, 125, 0.2)',
+      borderBottom: '1px solid var(--vscode-panel-border)',
     },
   },
   '.ol-cm-preamble-widget': {
@@ -540,24 +527,11 @@ const mainVisualTheme = EditorView.theme({
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    '& .material-symbols': {
-      verticalAlign: 'middle',
-    },
   },
   '.ol-cm-preamble-expand-icon': {
-    width: '32px',
-    height: '32px',
-    fontSize: '0', // the chevron is drawn, as text characters sit too low
+    padding: '3px',
     transition: '0.2s ease-out',
-    opacity: '0.5',
-    '&::after': {
-      content: '""',
-      width: '7px',
-      height: '7px',
-      borderRight: '1.5px solid currentColor',
-      borderBottom: '1.5px solid currentColor',
-      transform: 'translateY(-25%) rotate(45deg)',
-    },
+    opacity: '0.7',
     '.ol-cm-preamble-widget:hover &': {
       opacity: '1',
     },
@@ -566,7 +540,7 @@ const mainVisualTheme = EditorView.theme({
     },
   },
   '.ol-cm-preamble-line, .ol-cm-end-document-widget, .ol-cm-preamble-widget': {
-    backgroundColor: 'rgba(125, 125, 125, 0.05)',
+    backgroundColor: 'var(--vscode-textBlockQuote-background)',
   },
   '.ol-cm-preamble-line': {
     padding: '0 12px',
@@ -588,15 +562,18 @@ const mainVisualTheme = EditorView.theme({
   '.ol-cm-footnote': {
     display: 'inline-flex',
     padding: '0 0.1em',
-    background: 'rgba(125, 125, 125, 0.25)',
+    background: 'var(--vscode-badge-background)',
+    color: 'var(--vscode-badge-foreground)',
     borderRadius: '2px',
     height: '1em',
     cursor: 'pointer',
     verticalAlign: 'text-top',
     '&:not(.ol-cm-footnote-view):hover': {
-      background: 'rgba(125, 125, 125, 0.5)',
+      filter: 'brightness(1.2)',
     },
     '&.ol-cm-footnote-view': {
+      background: 'var(--vscode-textBlockQuote-background)',
+      color: 'inherit',
       height: 'auto',
       verticalAlign: 'unset',
       display: 'inline',
@@ -660,6 +637,5 @@ const contentWidthSetter = EditorView.updateListener.of(update => {
 export const visualTheme: Extension = [
   contentWidthThemeConf.of(createContentWidthTheme('100%')),
   mainVisualTheme,
-  graphicsErrorColorTheme,
   contentWidthSetter,
 ]

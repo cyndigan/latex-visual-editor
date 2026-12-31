@@ -18,8 +18,11 @@ const vscodeEditorTheme = {
     color: 'var(--vscode-editorLineNumber-foreground)',
     borderRightColor: 'var(--vscode-editorGutter-border)',
   },
+  '.cm-content': {
+    caretColor: 'var(--vscode-editorCursor-foreground)',
+  },
   '.cm-cursor, .cm-dropCursor': {
-    color: 'var(--vscode-editorCursor-foreground)',
+    borderLeftColor: 'var(--vscode-editorCursor-foreground)',
   },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
     backgroundColor: 'var(--vscode-editor-selectionBackground)',
@@ -40,6 +43,50 @@ const vscodeEditorTheme = {
   '.cm-foldPlaceholder': {
     backgroundColor: 'var(--vscode-editor-foldBackground)',
     borderColor: 'var(--vscode-editor-foreground)',
+  },
+  // CodeMirror's popups and search panel, styled like VS Code's widgets.
+  '.cm-tooltip': {
+    fontSize: 'var(--vscode-font-size)',
+    color: 'var(--vscode-editorHoverWidget-foreground)',
+    backgroundColor: 'var(--vscode-editorHoverWidget-background)',
+    border: '1px solid var(--vscode-editorHoverWidget-border)',
+    borderRadius: '4px',
+    boxShadow: '0 2px 8px var(--vscode-widget-shadow)',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete': {
+    color: 'var(--vscode-editorSuggestWidget-foreground)',
+    backgroundColor: 'var(--vscode-editorSuggestWidget-background)',
+    borderColor: 'var(--vscode-editorSuggestWidget-border)',
+    '& > ul': { fontFamily: 'var(--vscode-editor-font-family)' },
+    '& > ul > li': { lineHeight: '22px', padding: '0 8px' },
+    '& > ul > li[aria-selected]': {
+      color: 'var(--vscode-editorSuggestWidget-selectedForeground)',
+      backgroundColor: 'var(--vscode-editorSuggestWidget-selectedBackground)',
+    },
+  },
+  '.cm-completionMatchedText': {
+    color: 'var(--vscode-editorSuggestWidget-highlightForeground)',
+    textDecoration: 'none',
+  },
+  '.cm-panels': {
+    fontFamily: 'var(--vscode-font-family)',
+    color: 'var(--vscode-editorWidget-foreground)',
+    backgroundColor: 'var(--vscode-editorWidget-background)',
+  },
+  '.cm-panels-top, .cm-panels-bottom': {
+    borderColor: 'var(--vscode-panel-border)',
+  },
+  '.cm-textfield': {
+    color: 'var(--vscode-input-foreground)',
+    backgroundColor: 'var(--vscode-input-background)',
+    border: '1px solid var(--vscode-input-border, transparent)',
+    borderRadius: '2px',
+  },
+  '.cm-button': {
+    color: 'var(--vscode-button-secondaryForeground)',
+    background: 'var(--vscode-button-secondaryBackground)',
+    border: '1px solid transparent',
+    borderRadius: '2px',
   },
 }
 

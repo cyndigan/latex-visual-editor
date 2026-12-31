@@ -27,6 +27,7 @@ import {
   LatexVisualEditorProvider,
   VISUAL_EDITOR_VIEW_TYPE,
 } from './extension/latexVisualEditorProvider'
+import { HEADING_LEVELS } from './shared/headingLevels'
 import { TABLE_MENU_COMMANDS } from './shared/tableMenu'
 
 /**
@@ -114,6 +115,15 @@ export function activate(context: vscode.ExtensionContext): void {
           type: 'command',
           command: 'tableAction',
           action,
+        })
+      })
+    ),
+    ...HEADING_LEVELS.map(([level]) =>
+      vscode.commands.registerCommand(`latexVisualEditor.heading.${level}`, () => {
+        void getActiveVisualEditor()?.webview.postMessage({
+          type: 'command',
+          command: 'setHeading',
+          action: level,
         })
       })
     ),

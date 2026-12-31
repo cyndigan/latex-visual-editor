@@ -76,8 +76,11 @@ export type HostToWebviewMessage =
         | 'syncState'
         | 'revealSelection'
         | 'tableAction'
-      /** The table menu item that was picked. */
+        | 'setHeading'
+      /** The table menu item or heading level that was picked. */
       action?: string
+      /** What was typed for the action. */
+      value?: string
       requestId?: string
       selection?: { anchor: number; head: number }
     }
@@ -153,3 +156,5 @@ export type WebviewToHostMessage =
   /** An image dragged from VS Code, which arrives as a URI without bytes. */
   | { type: 'insertImageUri'; requestId: string; uri: string }
   | { type: 'showError'; message: string }
+  /** Asks for a column width, starting from the current one. */
+  | { type: 'requestColumnWidth'; value: string }
