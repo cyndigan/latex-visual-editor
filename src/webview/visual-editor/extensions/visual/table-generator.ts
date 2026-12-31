@@ -24,7 +24,7 @@ export const tableGeneratorTheme = EditorView.baseTheme({
 
   '.table-generator-cell': {
     border:
-      'var(--table-generator-inactive-border-width) solid var(--vscode-editorWidget-border, var(--vscode-panel-border))',
+      'var(--table-generator-inactive-border-width) solid var(--vscode-editorRuler-foreground)',
     'min-width': '40px',
     height: '30px',
     '&.selection-edge-top': {
@@ -113,10 +113,9 @@ export const tableGeneratorTheme = EditorView.baseTheme({
     'justify-content': 'center',
     padding: '0',
     border: 'none',
-    'border-radius': '4px',
+    'border-radius': '2px',
     background: 'var(--vscode-button-secondaryBackground)',
     color: 'var(--vscode-descriptionForeground)',
-    font: '14px/1 var(--vscode-font-family, sans-serif)',
     cursor: 'pointer',
     opacity: '0',
     transition: 'opacity 0.1s',
@@ -141,6 +140,7 @@ export const tableGeneratorTheme = EditorView.baseTheme({
       bottom: '16px',
       width: '13px',
     },
+    '& .codicon': { fontSize: '12px' },
   },
 
   '.table-generator-cell-input': {
@@ -170,8 +170,8 @@ export const tableGeneratorTheme = EditorView.baseTheme({
 
   '.table-generator-column-indicator-button': {
     verticalAlign: 'middle',
-    borderRadius: '4px',
-    padding: '2px 4px 2px 4px',
+    borderRadius: '2px',
+    padding: '2px 6px',
     background: 'var(--vscode-button-secondaryBackground)',
     margin: 0,
     border: 'none',

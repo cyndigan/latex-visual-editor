@@ -109,7 +109,7 @@ Text with \textbf{bold} and \(x^2\).
       )
     )).toBe(true)
     expect(document.querySelector('.cm-foldGutter')).not.toBeNull()
-    expect(document.querySelector('#toolbar')?.textContent).toContain('Image')
+    expect(document.querySelector('#toolbar [aria-label="Figure"]')).not.toBeNull()
 
     const editor = EditorView.findFromDOM(
       document.querySelector('.cm-editor') as HTMLElement
@@ -165,7 +165,7 @@ Text with \textbf{bold} and \(x^2\).
     ).toBe('3')
     expect(
       document.querySelector('[data-control="heading"]')?.textContent
-    ).toBe('Section ▾')
+    ).toBe('Section')
 
     const boldFrom = initializedText.indexOf('Text with')
     editor.dispatch({

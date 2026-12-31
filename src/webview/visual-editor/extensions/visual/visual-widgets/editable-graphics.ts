@@ -1,7 +1,7 @@
 import { EditorView } from '@codemirror/view'
 import { GraphicsWidget, schedulePdfDestroy } from './graphics'
 import { editFigureDataEffect } from '../../figure-modal'
-import { materialIcon } from '../../../../adapters/materialIcon'
+import { codicon } from '../../../../adapters/codicon'
 
 export class EditableGraphicsWidget extends GraphicsWidget {
   setEditDispatcher(button: HTMLButtonElement, view: EditorView) {
@@ -54,18 +54,8 @@ export class EditableGraphicsWidget extends GraphicsWidget {
     const button = document.createElement('button')
     button.setAttribute('aria-label', view.state.phrase('edit_figure'))
     this.setEditDispatcher(button, view)
-    button.classList.add(
-      'btn',
-      'btn-secondary',
-      'ol-cm-graphics-edit-button',
-      'icon-button',
-      'd-inline-grid'
-    )
-
-    const buttonContent = button.appendChild(document.createElement('span'))
-    buttonContent.className = 'button-content'
-
-    buttonContent.appendChild(materialIcon('edit'))
+    button.classList.add('ol-cm-graphics-edit-button')
+    button.appendChild(codicon('edit'))
 
     return button
   }

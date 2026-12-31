@@ -30,7 +30,7 @@ const builds = [
         watch ? 'development' : 'production'
       ),
     },
-    loader: { '.css': 'css', '.mjs': 'js' },
+    loader: { '.css': 'css', '.mjs': 'js', '.ttf': 'file' },
   },
 ]
 

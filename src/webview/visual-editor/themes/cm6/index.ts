@@ -58,6 +58,7 @@ const vscodeEditorTheme = {
     backgroundColor: 'var(--vscode-editorSuggestWidget-background)',
     borderColor: 'var(--vscode-editorSuggestWidget-border)',
     '& > ul': { fontFamily: 'var(--vscode-editor-font-family)' },
+    '& > ul > li': { lineHeight: '22px', padding: '0 8px' },
     '& > ul > li[aria-selected]': {
       color: 'var(--vscode-editorSuggestWidget-selectedForeground)',
       backgroundColor: 'var(--vscode-editorSuggestWidget-selectedBackground)',

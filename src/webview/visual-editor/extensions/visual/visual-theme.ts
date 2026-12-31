@@ -149,8 +149,8 @@ const mainVisualTheme = EditorView.theme({
   },
   '.ol-cm-toc-card': {
     border: '1px solid var(--vscode-panel-border)',
-    borderRadius: '8px',
-    padding: '1em 1.5em 1.5em',
+    borderRadius: '4px',
+    padding: '0.75em 1em 1em',
   },
   '.ol-cm-toc-heading': {
     fontSize: '1.4em',
@@ -180,8 +180,9 @@ const mainVisualTheme = EditorView.theme({
     paddingRight: '0.5em',
     opacity: 0.6,
   },
-  '.ol-cm-icon-brace': {
-    filter: 'grayscale(1)',
+  '.ol-cm-icon-brace .codicon': {
+    fontSize: '0.9em',
+    verticalAlign: 'middle',
     marginRight: '2px',
   },
   '.ol-cm-indicator': {
@@ -212,22 +213,18 @@ const mainVisualTheme = EditorView.theme({
   },
   '.ol-cm-environment-first-line': {
     paddingTop: '0.5em !important',
-    borderTopLeftRadius: '8px',
-    borderTopRightRadius: '8px',
+    borderTopLeftRadius: '4px',
+    borderTopRightRadius: '4px',
   },
   '.ol-cm-environment-last-line': {
     paddingBottom: '1em !important',
-    borderBottomLeftRadius: '8px',
-    borderBottomRightRadius: '8px',
+    borderBottomLeftRadius: '4px',
+    borderBottomRightRadius: '4px',
   },
   '.ol-cm-environment-figure.ol-cm-environment-line, .ol-cm-environment-subfigure.ol-cm-environment-line, .ol-cm-environment-table.ol-cm-environment-line':
     {
       backgroundColor: 'var(--vscode-textBlockQuote-background)',
       padding: '0 12px',
-    },
-  '.ol-cm-environment-figure.ol-cm-environment-last-line, .ol-cm-environment-subfigure.ol-cm-environment-last-line, .ol-cm-environment-table.ol-cm-environment-last-line, .ol-cm-preamble-line.ol-cm-environment-last-line':
-    {
-      boxShadow: '0 2px 5px -3px var(--vscode-widget-shadow)',
     },
   '.ol-cm-environment-theorem-plain': {
     fontStyle: 'italic',
@@ -408,14 +405,14 @@ const mainVisualTheme = EditorView.theme({
   '.ol-cm-environment-verbatim.ol-cm-environment-top + .ol-cm-environment-verbatim.ol-cm-environment-line, .ol-cm-environment-lstlisting.ol-cm-environment-top + .ol-cm-environment-lstlisting.ol-cm-environment-line, .ol-cm-environment-minted.ol-cm-environment-top + .ol-cm-environment-minted.ol-cm-environment-line':
     {
       borderTop: '1px solid var(--vscode-panel-border)',
-      borderTopLeftRadius: '6px',
-      borderTopRightRadius: '6px',
+      borderTopLeftRadius: '4px',
+      borderTopRightRadius: '4px',
     },
   '.ol-cm-environment-verbatim.ol-cm-environment-line:has(+ .ol-cm-environment-verbatim.ol-cm-environment-bottom), .ol-cm-environment-lstlisting.ol-cm-environment-line:has(+ .ol-cm-environment-lstlisting.ol-cm-environment-bottom), .ol-cm-environment-minted.ol-cm-environment-line:has(+ .ol-cm-environment-minted.ol-cm-environment-bottom)':
     {
       borderBottom: '1px solid var(--vscode-panel-border)',
-      borderBottomLeftRadius: '6px',
-      borderBottomRightRadius: '6px',
+      borderBottomLeftRadius: '4px',
+      borderBottomRightRadius: '4px',
     },
   '.ol-cm-lstinputlisting-line': {
     boxSizing: 'border-box',
@@ -516,9 +513,9 @@ const mainVisualTheme = EditorView.theme({
   },
   '.ol-cm-preamble-widget, .ol-cm-end-document-widget': {
     padding: '0.25em 1em',
-    borderRadius: '8px',
+    borderRadius: '4px',
     fontFamily: 'var(--vscode-font-family)',
-    fontSize: '14px',
+    fontSize: 'var(--vscode-font-size)',
     '.ol-cm-preamble-expanded &': {
       borderBottomLeftRadius: '0',
       borderBottomRightRadius: '0',
@@ -530,24 +527,11 @@ const mainVisualTheme = EditorView.theme({
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    '& .material-symbols': {
-      verticalAlign: 'middle',
-    },
   },
   '.ol-cm-preamble-expand-icon': {
-    width: '32px',
-    height: '32px',
-    fontSize: '0', // the chevron is drawn, as text characters sit too low
+    padding: '3px',
     transition: '0.2s ease-out',
-    opacity: '0.5',
-    '&::after': {
-      content: '""',
-      width: '7px',
-      height: '7px',
-      borderRight: '1.5px solid currentColor',
-      borderBottom: '1.5px solid currentColor',
-      transform: 'translateY(-25%) rotate(45deg)',
-    },
+    opacity: '0.7',
     '.ol-cm-preamble-widget:hover &': {
       opacity: '1',
     },

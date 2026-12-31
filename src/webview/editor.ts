@@ -1,3 +1,4 @@
+import '@vscode/codicons/dist/codicon.css'
 import './editor.css'
 
 import { autocompletion } from '@codemirror/autocomplete'
@@ -40,6 +41,7 @@ import type {
   WorkspaceMetadata,
 } from '../shared/messages'
 import { HEADING_LEVELS } from '../shared/headingLevels'
+import { codicon } from './adapters/codicon'
 import { DocumentSync } from './documentSync'
 import { createStateWithHistory, matchingHistory, saveHistory } from './savedHistory'
 import type { ReferencePreview } from '../shared/references'
@@ -449,7 +451,9 @@ function createEditor(
       documentHistory.of(stepDocumentHistory),
       EditorView.lineWrapping,
       visualLineNumbers,
-      foldGutter({ openText: '▾', closedText: '▸' }),
+      foldGutter({
+        markerDOM: open => codicon(open ? 'chevron-down' : 'chevron-right'),
+      }),
       highlightCurrentLineNumber,
       lineFlash,
       EditorView.contentAttributes.of({ 'aria-label': 'Visual Editor editing' }),
@@ -917,7 +921,7 @@ function createToolbar(): void {
   const toolbar = document.querySelector('#toolbar') as HTMLElement
   toolbar.replaceChildren()
 
-  addButton(toolbar, 'Heading level', '', openHeadingMenu, 'heading')
+  addButton(toolbar, 'Heading level', 'chevron-down', openHeadingMenu, 'heading')
   const heading = toolbarButton('heading')!
   heading.setAttribute('aria-haspopup', 'menu')
   heading.dataset.vscodeContext = JSON.stringify({
@@ -925,10 +929,11 @@ function createToolbar(): void {
     preventDefaultContextMenuItems: true,
   })
   setHeadingLabel('text')
+  addSeparator(toolbar)
   addButton(
     toolbar,
     'Bold',
-    'B',
+    'bold',
     () => runFormatting('\\textbf'),
     'bold',
     true
@@ -936,7 +941,7 @@ function createToolbar(): void {
   addButton(
     toolbar,
     'Italic',
-    'I',
+    'italic',
     () => runFormatting('\\textit'),
     'italic',
     true
@@ -944,15 +949,16 @@ function createToolbar(): void {
   addButton(
     toolbar,
     'Quote',
-    '“”',
+    'quote',
     () => run(toggleRanges('\\say')),
     'quote',
     true
   )
+  addSeparator(toolbar)
   addButton(
     toolbar,
     'Bullet list',
-    '•',
+    'list-unordered',
     () =>
       run(editor => {
         toggleListForRanges('itemize')(editor)
@@ -964,7 +970,7 @@ function createToolbar(): void {
   addButton(
     toolbar,
     'Numbered list',
-    '1.',
+    'list-ordered',
     () =>
       run(editor => {
         toggleListForRanges('enumerate')(editor)
@@ -973,7 +979,8 @@ function createToolbar(): void {
     'numbered-list',
     true
   )
-  addButton(toolbar, 'Figure', 'Image', openImagePicker)
+  addSeparator(toolbar)
+  addButton(toolbar, 'Figure', 'file-media', openImagePicker)
   addTableInserter(toolbar)
 }
 
@@ -994,9 +1001,11 @@ function openHeadingMenu(): void {
 }
 
 function setHeadingLabel(level: string): void {
-  const button = toolbarButton('heading')
   const label = HEADING_LEVELS.find(([value]) => value === level)?.[1]
-  if (button) button.textContent = `${label ?? 'Text'} \u25be`
+  toolbarButton('heading')?.replaceChildren(
+    label ?? 'Text',
+    codicon('chevron-down')
+  )
 }
 
 /**
@@ -1012,7 +1021,7 @@ function addTableInserter(parent: HTMLElement): void {
   trigger.setAttribute('aria-label', 'Table')
   trigger.setAttribute('aria-haspopup', 'grid')
   trigger.setAttribute('aria-expanded', 'false')
-  trigger.textContent = 'Table'
+  trigger.append(codicon('table'))
 
   const popup = document.createElement('div')
   popup.id = 'toolbar-table-menu'
@@ -1117,7 +1126,7 @@ function addTableInserter(parent: HTMLElement): void {
 function addButton(
   parent: HTMLElement,
   label: string,
-  text: string,
+  icon: string,
   action: () => void,
   control?: string,
   toggle = false
@@ -1126,12 +1135,19 @@ function addButton(
   button.type = 'button'
   button.title = label
   button.setAttribute('aria-label', label)
-  button.textContent = text
+  button.append(codicon(icon))
   if (control) button.dataset.control = control
   if (toggle) button.setAttribute('aria-pressed', 'false')
   button.addEventListener('mousedown', event => event.preventDefault())
   button.addEventListener('click', action)
   parent.append(button)
+}
+
+function addSeparator(parent: HTMLElement): void {
+  const separator = document.createElement('div')
+  separator.className = 'toolbar-separator'
+  separator.setAttribute('role', 'separator')
+  parent.append(separator)
 }
 
 /**

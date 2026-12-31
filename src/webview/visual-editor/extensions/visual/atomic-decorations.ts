@@ -698,7 +698,7 @@ export const atomicDecorations = (options: Options) => {
 
             decorations.push(
               ...decorateArgumentBraces(
-                new IconBraceWidget('📚'),
+                new IconBraceWidget('book'),
                 argumentNode,
                 nodeRef.from
               )
@@ -716,7 +716,7 @@ export const atomicDecorations = (options: Options) => {
             const isEmpty = argumentNode?.from === argumentNode?.to
             decorations.push(
               ...decorateArgumentBraces(
-                new IconBraceWidget(isEmpty ? '🏷{' : '🏷'),
+                new IconBraceWidget('tag', isEmpty ? '{' : ''),
                 argumentNode,
                 nodeRef.from,
                 true,
@@ -735,7 +735,7 @@ export const atomicDecorations = (options: Options) => {
 
             decorations.push(
               ...decorateArgumentBraces(
-                new IconBraceWidget('🏷'),
+                new IconBraceWidget('tag'),
                 argumentNode,
                 nodeRef.from
               )
@@ -754,7 +754,7 @@ export const atomicDecorations = (options: Options) => {
 
             decorations.push(
               ...decorateArgumentBraces(
-                new IconBraceWidget('📖'),
+                new IconBraceWidget('references'),
                 argumentNode,
                 nodeRef.from
               )
@@ -783,7 +783,7 @@ export const atomicDecorations = (options: Options) => {
               ?.getChild('FilePathArgument')
             decorations.push(
               ...decorateArgumentBraces(
-                new IconBraceWidget('🔗'),
+                new IconBraceWidget('link'),
                 argumentNode,
                 nodeRef.from
               )
@@ -801,7 +801,7 @@ export const atomicDecorations = (options: Options) => {
               if (contentNode.to - contentNode.from > 2) {
                 decorations.push(
                   Decoration.replace({
-                    widget: new IconBraceWidget('🔗'),
+                    widget: new IconBraceWidget('link'),
                   }).range(nodeRef.from, contentNode.from + 1)
                 )
 

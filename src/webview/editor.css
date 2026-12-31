@@ -24,32 +24,40 @@ body {
   top: 0;
   z-index: 20;
   display: flex;
-  gap: 4px;
+  gap: 2px;
   align-items: center;
   flex-wrap: wrap;
-  padding: 6px 10px;
+  padding: 3px 8px;
   border-bottom: 1px solid var(--vscode-panel-border);
   background: var(--vscode-editor-background);
 }
 
+/* Like the actions in VS Code's title bars. */
 #toolbar button {
-  min-height: 28px;
-  color: var(--vscode-button-secondaryForeground);
-  background: var(--vscode-button-secondaryBackground);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  color: var(--vscode-icon-foreground);
+  background: transparent;
   border: 1px solid transparent;
-  border-radius: 3px;
-  padding: 3px 8px;
+  border-radius: 5px;
+  font: inherit;
+  cursor: pointer;
 }
 
 #toolbar button:hover {
-  background: var(--vscode-button-secondaryHoverBackground);
+  background: var(--vscode-toolbar-hoverBackground);
 }
 
 #toolbar button.active,
 #toolbar button[aria-pressed='true'] {
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
-  border-color: var(--vscode-focusBorder);
+  color: var(--vscode-inputOption-activeForeground);
+  background: var(--vscode-inputOption-activeBackground);
+  border-color: var(--vscode-inputOption-activeBorder);
 }
 
 #toolbar button:disabled {
@@ -59,7 +67,20 @@ body {
 
 #toolbar button:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: 1px;
+  outline-offset: -1px;
+}
+
+#toolbar [data-control='heading'] {
+  justify-content: space-between;
+  min-width: 104px;
+  padding: 0 4px 0 6px;
+}
+
+.toolbar-separator {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--vscode-panel-border);
 }
 
 .toolbar-table-inserter {
@@ -74,11 +95,11 @@ body {
   box-sizing: border-box;
   width: max-content;
   padding: 8px;
-  color: var(--vscode-editorWidget-foreground);
-  background: var(--vscode-editorWidget-background);
-  border: 1px solid var(--vscode-widget-border);
-  border-radius: 4px;
-  box-shadow: 0 4px 12px var(--vscode-widget-shadow);
+  color: var(--vscode-menu-foreground);
+  background: var(--vscode-menu-background);
+  border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border));
+  border-radius: 5px;
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
 }
 
 .toolbar-table-size-label {
@@ -97,7 +118,8 @@ body {
 #toolbar .toolbar-table-grid-cell {
   box-sizing: border-box;
   width: 18px;
-  min-height: 18px;
+  height: 18px;
+  min-width: 0;
   padding: 0;
   background: var(--vscode-input-background);
   border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
@@ -134,13 +156,6 @@ body {
     var(--vscode-editorGutter-background)
   );
   font-weight: 600;
-}
-
-.material-symbols {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1em;
 }
 
 .visually-hidden {
@@ -217,11 +232,17 @@ body {
 
 
 .ol-cm-graphics-edit-button {
+  display: inline-flex;
+  padding: 4px;
   cursor: pointer;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
   border: 0;
-  border-radius: 3px;
+  border-radius: 4px;
+}
+
+.ol-cm-graphics-edit-button:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
 }
 
 .latex-listing-preview {
@@ -230,7 +251,7 @@ body {
   color: var(--vscode-editor-foreground);
   background: var(--vscode-textCodeBlock-background);
   border: 1px solid var(--vscode-panel-border);
-  border-radius: 6px;
+  border-radius: 4px;
   overflow: hidden;
   user-select: none;
 }
@@ -270,9 +291,22 @@ body {
 }
 
 .notification {
-  padding: 12px;
-  border: 1px solid var(--vscode-panel-border);
-  background: var(--vscode-textBlockQuote-background);
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  border-radius: 4px;
+  background: var(--vscode-editorWidget-background);
+}
+
+.notification p {
+  margin: 0 0 4px;
+}
+
+.notification > .codicon {
+  color: var(--vscode-notificationsInfoIcon-foreground);
 }
 
 .ol-cm-math-error,

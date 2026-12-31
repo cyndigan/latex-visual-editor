@@ -18,7 +18,8 @@ CodeMirror's autocomplete package under the MIT License. Its source attribution
 is retained in that file.
 
 Bundled runtime dependencies include CodeMirror, Lezer, Lodash, MathJax, and
-Overleaf's `o-error` package. Their copyright and license terms are available
+Overleaf's `o-error` package, and the icon font of
+`@vscode/codicons` (CC BY 4.0). Their copyright and license terms are available
 in their respective upstream distributions and npm package metadata.
 
 The complete corresponding source and build scripts for the extension are

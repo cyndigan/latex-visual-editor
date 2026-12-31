@@ -1,34 +1,7 @@
 import { EditorSelection, StateEffect } from '@codemirror/state'
 import { EditorView, WidgetType } from '@codemirror/view'
 import { SyntaxNode } from '@lezer/common'
-import { materialIcon } from '../../../../adapters/materialIcon'
-
-function createIcon({
-  type,
-  accessibilityLabel,
-  className,
-}: {
-  type: string
-  accessibilityLabel: string
-  className?: string
-}) {
-  const docFragment = document.createDocumentFragment()
-
-  const buttonIcon = materialIcon(type)
-  if (className) {
-    buttonIcon.classList.add(className)
-  }
-  docFragment.append(buttonIcon)
-
-  if (accessibilityLabel) {
-    const accessibilityLabelEl = document.createElement('span')
-    accessibilityLabelEl.className = 'visually-hidden'
-    accessibilityLabelEl.textContent = accessibilityLabel
-    docFragment.append(accessibilityLabelEl)
-  }
-
-  return docFragment
-}
+import { codicon } from '../../../../adapters/codicon'
 
 export type Preamble = {
   from: number
@@ -57,11 +30,8 @@ export class PreambleWidget extends WidgetType {
     const element = document.createElement('div')
     wrapper.appendChild(element)
     element.classList.add('ol-cm-preamble-widget')
-    const expandIcon = createIcon({
-      type: 'expand_more',
-      accessibilityLabel: view.state.phrase('expand'),
-      className: 'ol-cm-preamble-expand-icon',
-    })
+    const expandIcon = codicon('chevron-down')
+    expandIcon.classList.add('ol-cm-preamble-expand-icon')
     const helpText = document.createElement('div')
     const textNode = document.createElement('span')
     textNode.classList.add('ol-cm-preamble-text')
@@ -103,7 +73,7 @@ export class PreambleWidget extends WidgetType {
   }
 
   get estimatedHeight() {
-    return this.expanded ? -1 : 54
+    return this.expanded ? -1 : 44
   }
 
   getToggleText(view: EditorView) {

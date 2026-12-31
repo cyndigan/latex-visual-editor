@@ -46,8 +46,8 @@ describe('renderTableCellContent', () => {
 
     renderTableCellContent(String.raw`\glsentryshort{CWRU}`, element)
 
-    expect(element.textContent).toBe('📖CWRU')
-    expect(element.querySelector('.ol-cm-icon-brace')?.textContent).toBe('📖')
+    expect(element.textContent).toBe('CWRU')
+    expect(element.querySelector('.ol-cm-icon-brace .codicon-references')).not.toBeNull()
   })
 
   it('renders nested tabular content as a table', () => {
