@@ -3,13 +3,6 @@
   --font-size: var(--vscode-editor-font-size, 14px);
   --line-height: 1.6;
   --source-font-family: var(--vscode-editor-font-family, monospace);
-  --font-sans: var(--vscode-font-family, sans-serif);
-  --content-placeholder: var(--vscode-descriptionForeground);
-  --content-placeholder-dark: var(--vscode-descriptionForeground);
-  --spacing-03: 8px;
-  --spacing-10: 32px;
-  --font-size-02: 13px;
-  --font-size-04: 16px;
 }
 
 html,
@@ -85,7 +78,7 @@ body {
   background: var(--vscode-editorWidget-background);
   border: 1px solid var(--vscode-widget-border);
   border-radius: 4px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+  box-shadow: 0 4px 12px var(--vscode-widget-shadow);
 }
 
 .toolbar-table-size-label {
@@ -262,7 +255,7 @@ body {
 .latex-listing-preview-overflow,
 .latex-listing-preview-message {
   color: var(--vscode-descriptionForeground);
-  font-family: var(--font-sans);
+  font-family: var(--vscode-font-family);
   font-size: 12px;
 }
 
@@ -325,11 +318,11 @@ body {
   gap: 12px;
   width: min(520px, 100%);
   padding: 20px;
-  color: var(--vscode-editor-foreground);
+  color: var(--vscode-editorWidget-foreground);
   background: var(--vscode-editorWidget-background);
-  border: 1px solid var(--vscode-editorWidget-border);
+  border: 1px solid var(--vscode-widget-border);
   border-radius: 6px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 28px var(--vscode-widget-shadow);
 }
 
 .latex-figure-dialog h2 {
@@ -346,7 +339,8 @@ body {
   padding: 7px;
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
 }
 
 .latex-figure-dialog textarea {
@@ -363,35 +357,25 @@ body {
 
 .latex-figure-dialog button {
   padding: 6px 12px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
   border: 0;
-  border-radius: 3px;
-}
-.material-symbols {
-  font-family: 'Material Symbols Rounded';
-  font-weight: normal;
-  font-style: normal;
-  font-size: 20px;
-  font-variation-settings:
-    'FILL' 1,
-    'wght' 400,
-    'GRAD' 0,
-    'opsz' 20;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  font-feature-settings: 'liga';
-  -webkit-font-smoothing: antialiased;
+  border-radius: 2px;
 }
 
-@font-face {
-  font-family: 'Material Symbols Rounded';
-  font-style: normal;
-  font-weight: 400;
-  font-display: block;
-  src: url('./assets/MaterialSymbolsRoundedSlice.woff2') format('woff2');
+.latex-figure-dialog button:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.latex-figure-dialog button[type='submit'] {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+
+.latex-figure-dialog button[type='submit']:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.latex-figure-dialog :focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
 }

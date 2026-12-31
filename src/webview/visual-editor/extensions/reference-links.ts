@@ -160,7 +160,8 @@ export const referenceLinks = (options: Options) => [
   }),
   EditorView.baseTheme({
     '.latex-reference-preview': {
-      fontFamily: 'var(--visual-font-family, serif)',
+      padding: '4px 8px',
+      fontFamily: 'var(--vscode-font-family)',
       '& strong': { display: 'block' },
     },
     [`&.${LINK_MODE_CLASS} .ol-cm-reference`]: {

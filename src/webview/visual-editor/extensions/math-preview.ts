@@ -22,8 +22,6 @@ export const mathPreview = [
     '.latex-math-preview-container': {
       position: 'relative',
       overflow: 'visible',
-      border: '0',
-      background: 'transparent',
     },
     '.latex-math-preview': {
       boxSizing: 'border-box',
@@ -31,11 +29,7 @@ export const mathPreview = [
       maxHeight: '200px',
       overflow: 'auto',
       padding: '10px 14px',
-      color: 'var(--vscode-editorHoverWidget-foreground)',
-      background: 'var(--vscode-editorHoverWidget-background)',
-      border: '1px solid var(--vscode-editorHoverWidget-border)',
-      borderRadius: '4px',
-      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+      fontSize: 'calc(var(--font-size) * 1.15)',
     },
     '.latex-math-preview-error': {
       color: 'var(--vscode-errorForeground)',
