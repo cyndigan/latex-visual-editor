@@ -134,7 +134,7 @@ try {
 
   await sourceTab.click()
   const toggleVisual = window.locator(
-    '.editor-actions [aria-label="Toggle Visual Editor"]'
+    '.editor-actions [aria-label^="Toggle Visual Editor"]'
   )
   await toggleVisual.first().click()
 

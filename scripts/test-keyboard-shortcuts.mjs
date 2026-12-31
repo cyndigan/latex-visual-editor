@@ -164,7 +164,7 @@ try {
   for (let attempt = 0; attempt < 60; attempt++) {
     await sourceTab.click().catch(() => {})
     const toggleVisual = window.locator(
-      '.editor-actions [aria-label="Toggle Visual Editor"]'
+      '.editor-actions [aria-label^="Toggle Visual Editor"]'
     )
     if (await toggleVisual.count()) {
       await toggleVisual.first().evaluate(element => element.click()).catch(() => {})

@@ -113,7 +113,7 @@ try {
     .filter({ hasText: 'table-handling.tex' })
   await sourceTab.waitFor({ state: 'visible', timeout: 30_000 })
   await window
-    .locator('.editor-actions [aria-label="Toggle Visual Editor"]')
+    .locator('.editor-actions [aria-label^="Toggle Visual Editor"]')
     .first()
     .click()
 
