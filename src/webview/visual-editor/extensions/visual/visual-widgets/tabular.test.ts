@@ -87,7 +87,7 @@ const openMenu = (element: Element) =>
 const pick = (command: string) =>
   act(() => {
     window.dispatchEvent(
-      new CustomEvent('table-menu-command', { detail: command })
+      new CustomEvent('table-menu-command', { detail: { command } })
     )
   })
 
@@ -616,25 +616,16 @@ A\\
       .toBe(true)
   })
 
-  it('does not show a help button in the table', () => {
-    const { dom, cells } = createWidget()
-    act(() => {
-      cells[0].dispatchEvent(
-        new MouseEvent('mousedown', { bubbles: true, button: 0 })
-      )
-      cells[0].dispatchEvent(
-        new MouseEvent('mouseup', { bubbles: true, button: 0 })
-      )
-    })
-    expect(dom.querySelector('#table-generator-show-help')).toBeNull()
-    expect(dom.querySelector('.table-generator-help-modal')).toBeNull()
-  })
-
-  it('opens the width dialog without dispatching a document mutation', () => {
+  it('asks VS Code for a column width without changing the document', () => {
     const { dom, dispatches } = createWidget()
+    const requests: string[] = []
+    const onRequest = (event: Event) =>
+      requests.push((event as CustomEvent<string>).detail)
+    window.addEventListener('column-width-request', onRequest)
     openMenu(dom.querySelector('.table-generator-cell')!)
     pick('wrap-text')
-    expect(dom.querySelector('.table-generator-width-modal')).not.toBeNull()
+    window.removeEventListener('column-width-request', onRequest)
+    expect(requests).toEqual([''])
     expect(dispatches).toHaveLength(0)
   })
 

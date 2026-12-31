@@ -11,20 +11,22 @@ import {
   removeTable,
   setAlignment,
   setBorders,
+  setColumnWidth,
   unmergeCells,
 } from '../table-commands'
+import { formatColumnWidth, parseColumnWidth } from '../column-width'
 import { TableSelection } from '../table-selection'
 import { useTableContext } from '../contexts/table-context'
 import { useTableSelection } from '../contexts/selection-context'
 import type { TableData } from '../table-model'
-import { useTableUI } from '../contexts/ui-context'
+import { useTableUI, type MenuRequest } from '../contexts/ui-context'
 import { useTableEditing } from '../contexts/editing-context'
 
 type MenuItem = {
   id: string
-  /** Whether it only opens a dialog. */
-  opensDialog?: boolean
-  run: () => void
+  /** Whether it only asks VS Code for a value. */
+  asksForValue?: boolean
+  run: (value: string) => void
 }
 
 // The table whose menu is open. Its element outlives the React components.
@@ -64,7 +66,7 @@ function MenuCommands({ selection }: { selection: TableSelection }) {
   const { view, parsed, positions, environment, directTableChild } =
     useTableContext()
   const { setSelection, dispatchCommand } = useTableSelection()
-  const { request, setDialog, clearRequest } = useTableUI()
+  const { request, clearRequest } = useTableUI()
   const { editing, hasDraft, requestAction } = useTableEditing()
   const { host } = useTableContext()
   const model = parsed.table
@@ -113,11 +115,22 @@ function MenuCommands({ selection }: { selection: TableSelection }) {
     },
     {
       id: 'wrap-text',
-      opensDialog: true,
+      asksForValue: true,
       run: () => {
         setSelection(columns)
-        setDialog('width')
+        menuTarget = host
+        const { size } = model.columns[maxX]
+        window.dispatchEvent(
+          new CustomEvent('column-width-request', {
+            detail: size ? formatColumnWidth(size) : '',
+          })
+        )
       },
+    },
+    {
+      id: 'set-width',
+      run: value =>
+        setColumnWidth(view, columns, parseColumnWidth(value), positions, model),
     },
     { id: 'borders-all', run: borders(BorderTheme.FULLY_BORDERED) },
     { id: 'borders-none', run: borders(BorderTheme.NO_BORDERS) },
@@ -152,15 +165,15 @@ function MenuCommands({ selection }: { selection: TableSelection }) {
     },
   ]
 
-  const run = (id: string) => {
+  const run = ({ command: id, value = '' }: MenuRequest) => {
     const item = items.find(item => item.id === id)
     clearRequest()
     if (!item || view.state.readOnly) return
     // The table is rebuilt once the cell's text is saved, so run it after that.
-    if (editing && (hasDraft() || item.opensDialog)) {
+    if (editing && (hasDraft() || item.asksForValue)) {
       requestAction({ type: 'menu', command: id })
-    } else if (item.opensDialog) item.run()
-    else dispatchCommand(item.run)
+    } else if (item.asksForValue) item.run(value)
+    else dispatchCommand(() => item.run(value))
   }
 
   const latest = useRef(run)
@@ -177,7 +190,7 @@ function MenuCommands({ selection }: { selection: TableSelection }) {
   useEffect(() => {
     if (!request) return
     // Commands update the table, which React cannot do from within an effect.
-    const timeout = window.setTimeout(() => latest.current(request.command))
+    const timeout = window.setTimeout(() => latest.current(request))
     return () => window.clearTimeout(timeout)
   }, [request])
 

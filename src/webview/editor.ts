@@ -39,6 +39,7 @@ import type {
   WebviewToHostMessage,
   WorkspaceMetadata,
 } from '../shared/messages'
+import { HEADING_LEVELS } from '../shared/headingLevels'
 import { DocumentSync } from './documentSync'
 import { createStateWithHistory, matchingHistory, saveHistory } from './savedHistory'
 import type { ReferencePreview } from '../shared/references'
@@ -204,6 +205,16 @@ window.addEventListener('table-formatting-changed', event => {
 /** The cursor in the source, also while it is inside a table or title. */
 let cursor = { anchor: 0, head: 0 }
 
+window.addEventListener('column-width-request', event => {
+  const value = (event as CustomEvent<string>).detail
+  // A closing menu gives the webview the focus back, which would dismiss the
+  // input box if it were already open.
+  window.setTimeout(
+    () => vscode.postMessage({ type: 'requestColumnWidth', value }),
+    200
+  )
+})
+
 window.addEventListener('nested-cursor', event => {
   const position = (event as CustomEvent<number>).detail
   cursor = { anchor: position, head: position }
@@ -334,8 +345,12 @@ window.addEventListener('message', event => {
       else if (view && runFoldingCommand(message.command, view)) break
       else if (message.command === 'tableAction') {
         window.dispatchEvent(
-          new CustomEvent('table-menu-command', { detail: message.action })
+          new CustomEvent('table-menu-command', {
+            detail: { command: message.action, value: message.value },
+          })
         )
+      } else if (message.command === 'setHeading') {
+        if (view && message.action) setSectionHeadingLevel(view, message.action)
       } else if (message.command === 'syncState' && view && message.requestId) {
         // Text being typed in a cell belongs to the document.
         window.dispatchEvent(new CustomEvent('commit-cell-edit'))
@@ -902,27 +917,14 @@ function createToolbar(): void {
   const toolbar = document.querySelector('#toolbar') as HTMLElement
   toolbar.replaceChildren()
 
-  const heading = document.createElement('select')
-  heading.setAttribute('aria-label', 'Heading level')
-  for (const [label, value] of [
-    ['Text', 'text'],
-    ['Part', 'part'],
-    ['Chapter', 'chapter'],
-    ['Section', 'section'],
-    ['Subsection', 'subsection'],
-    ['Subsubsection', 'subsubsection'],
-  ]) {
-    const option = document.createElement('option')
-    option.textContent = label
-    option.value = value
-    heading.append(option)
-  }
-  heading.addEventListener('change', () => {
-    if (view) setSectionHeadingLevel(view, heading.value)
+  addButton(toolbar, 'Heading level', '', openHeadingMenu, 'heading')
+  const heading = toolbarButton('heading')!
+  heading.setAttribute('aria-haspopup', 'menu')
+  heading.dataset.vscodeContext = JSON.stringify({
+    webviewSection: 'latexHeading',
+    preventDefaultContextMenuItems: true,
   })
-  heading.dataset.control = 'heading'
-  toolbar.append(heading)
-
+  setHeadingLabel('text')
   addButton(
     toolbar,
     'Bold',
@@ -973,6 +975,28 @@ function createToolbar(): void {
   )
   addButton(toolbar, 'Figure', 'Image', openImagePicker)
   addTableInserter(toolbar)
+}
+
+/**
+ * Opens VS Code's menu below the heading button, as a right-click would.
+ */
+function openHeadingMenu(): void {
+  const button = toolbarButton('heading')!
+  const { left, bottom } = button.getBoundingClientRect()
+  button.dispatchEvent(
+    new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: left,
+      clientY: bottom,
+    })
+  )
+}
+
+function setHeadingLabel(level: string): void {
+  const button = toolbarButton('heading')
+  const label = HEADING_LEVELS.find(([value]) => value === level)?.[1]
+  if (button) button.textContent = `${label ?? 'Text'} \u25be`
 }
 
 /**
@@ -1461,12 +1485,7 @@ function updateToolbarState(): void {
   setToolbarToggle('bullet-list', listType === 'itemize')
   setToolbarToggle('numbered-list', listType === 'enumerate')
 
-  const heading = document.querySelector<HTMLSelectElement>(
-    '#toolbar [data-control="heading"]'
-  )
-  if (heading) {
-    heading.value = findCurrentSectionHeadingLevel(state)?.level ?? 'text'
-  }
+  setHeadingLabel(findCurrentSectionHeadingLevel(state)?.level ?? 'text')
 }
 
 function setToolbarToggle(control: string, active: boolean): void {

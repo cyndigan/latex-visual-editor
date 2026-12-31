@@ -8,7 +8,7 @@ import {
   RELATIVE_SIZE_REGEX,
   RelativeWidthCommand,
   WidthSelection,
-} from './toolbar/column-width-modal/column-width'
+} from './column-width'
 
 const COMMIT_CHARACTERS = ['c', 'l', 'r', 'p', 'm', 'b', 'X', '>']
 

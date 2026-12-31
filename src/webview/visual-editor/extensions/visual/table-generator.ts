@@ -4,31 +4,15 @@ export const tableGeneratorTheme = EditorView.baseTheme({
   '&dark .table-generator': {
     '--table-generator-active-border-color': '#fff',
     '--table-generator-divider-color': 'rgba(125,125,125,0.3)',
-    '--table-generator-dropdown-divider-color': 'rgba(125,125,125,0.3)',
     '--table-generator-focus-border-color': '#5d7498',
     '--table-generator-inactive-border-color': 'rgba(255, 255, 255, 0.14)',
     '--table-generator-selected-background-color': '#ffffff2a',
     '--table-generator-add-button-color': '#777',
-    '--table-generator-toolbar-background': '#2c3645',
     '--table-generator-toolbar-button-active-background':
       'rgba(125, 125, 125, 0.4)',
     '--table-generator-toolbar-button-color': '#fff',
     '--table-generator-toolbar-button-hover-background':
       'rgba(125, 125, 125, 0.2)',
-    '--table-generator-toolbar-dropdown-border-color': 'rgba(125,125,125,0.3)',
-    '--table-generator-toolbar-dropdown-disabled-background':
-      'rgba(125,125,125,0.3)',
-    '--table-generator-toolbar-dropdown-disabled-color': '#999',
-    '--table-generator-toolbar-dropdown-active-background': 'var(--green-10)',
-    '--table-generator-toolbar-dropdown-active-color': 'var(--green-70)',
-    '--table-generator-toolbar-dropdown-active-hover-background':
-      'var(--green-10)',
-    '--table-generator-toolbar-dropdown-active-active-background':
-      'var(--green-20)',
-    '--table-generator-toolbar-shadow-color': '#1e253029',
-    '--table-generator-error-background': '#2c3645',
-    '--table-generator-error-color': '#fff',
-    '--table-generator-error-border-color': '#677283',
     '--table-generator-column-size-indicator-background': 'var(--neutral-80)',
     '--table-generator-column-size-indicator-hover-background':
       'var(--neutral-70)',
@@ -40,8 +24,6 @@ export const tableGeneratorTheme = EditorView.baseTheme({
     '--table-generator-active-border-color': '#666',
     '--table-generator-divider-color':
       'var(--vscode-panel-border, #e5e5e5)',
-    '--table-generator-dropdown-divider-color':
-      'var(--vscode-panel-border, #e5e5e5)',
     '--table-generator-focus-border-color':
       'var(--vscode-focusBorder, #007fd4)',
     '--table-generator-inactive-border-color': '#e4e4e4',
@@ -49,30 +31,12 @@ export const tableGeneratorTheme = EditorView.baseTheme({
       'var(--vscode-editor-selectionBackground, rgba(0, 122, 204, 0.2))',
     '--table-generator-add-button-color':
       'var(--vscode-disabledForeground, #999)',
-    '--table-generator-toolbar-background': '#fff',
     '--table-generator-toolbar-button-active-background':
       'rgba(47, 58, 76, 0.16)',
     '--table-generator-toolbar-button-color':
       'var(--vscode-editorWidget-foreground, #333)',
     '--table-generator-toolbar-button-hover-background':
       'rgba(47, 58, 76, 0.08)',
-    '--table-generator-toolbar-dropdown-border-color':
-      'var(--vscode-dropdown-border, #cecece)',
-    '--table-generator-toolbar-dropdown-disabled-background': '#f2f2f2',
-    '--table-generator-toolbar-dropdown-disabled-color':
-      'var(--vscode-disabledForeground, #999)',
-    '--table-generator-toolbar-dropdown-active-background':
-      'var(--vscode-list-activeSelectionBackground, #0078d4)',
-    '--table-generator-toolbar-dropdown-active-color':
-      'var(--vscode-list-activeSelectionForeground, #fff)',
-    '--table-generator-toolbar-dropdown-active-hover-background':
-      'var(--vscode-list-activeSelectionBackground, #0078d4)',
-    '--table-generator-toolbar-dropdown-active-active-background':
-      'var(--vscode-list-activeSelectionBackground, #0078d4)',
-    '--table-generator-toolbar-shadow-color': '#1e253029',
-    '--table-generator-error-background': '#F1F4F9',
-    '--table-generator-error-color': 'black',
-    '--table-generator-error-border-color': '#C3D0E3',
     '--table-generator-column-size-indicator-background': '#E7E9EE',
     '--table-generator-column-size-indicator-hover-background': '#D7DADF',
     '--table-generator-column-size-indicator-color': 'black',
@@ -238,98 +202,6 @@ export const tableGeneratorTheme = EditorView.baseTheme({
     'line-height': 'inherit',
     '&:focus, &:focus-visible': {
       outline: 'none',
-    },
-  },
-
-  '.table-generator-toolbar-dropdown-popover': {
-    'max-width': '300px',
-    background: 'var(--table-generator-toolbar-background) !important',
-    'pointer-events': 'auto',
-
-    '& .popover-content, & .popover-body': {
-      padding: '0',
-    },
-
-    '& > .arrow, & > .popover-arrow': {
-      display: 'none',
-    },
-  },
-
-  '.table-generator-toolbar-dropdown-menu': {
-    display: 'flex',
-    'flex-direction': 'column',
-    'min-width': '200px',
-    padding: '4px',
-
-    '& > button, & > span > button': {
-      border: 'none',
-      'box-shadow': 'none',
-      background: 'transparent',
-      'white-space': 'nowrap',
-      color: 'var(--table-generator-toolbar-button-color)',
-      'border-radius': '4px',
-      'font-size': '13px',
-      display: 'flex',
-      'align-items': 'center',
-      'justify-content': 'flex-start',
-      'column-gap': '8px',
-      'align-self': 'stretch',
-      padding: '6px 8px',
-      'font-family': 'var(--bs-body-font-family)',
-
-      '& .table-generator-button-label': {
-        'align-self': 'stretch',
-        flex: '1 0 auto',
-        'text-align': 'left',
-      },
-
-      '&.ol-cm-toolbar-dropdown-option-active': {
-        'background-color':
-          'var(--table-generator-toolbar-dropdown-active-background)',
-        color: 'var(--table-generator-toolbar-dropdown-active-color)',
-      },
-
-      '&:hover, &:focus': {
-        'background-color':
-          'var(--table-generator-toolbar-button-hover-background)',
-      },
-
-      '&:active, &.active': {
-        'background-color':
-          'var(--table-generator-toolbar-button-active-background)',
-      },
-
-      '&.ol-cm-toolbar-dropdown-option-active:hover, &.ol-cm-toolbar-dropdown-option-active:focus':
-        {
-          'background-color':
-            'var(--table-generator-toolbar-dropdown-active-hover-background)',
-        },
-
-      '&.ol-cm-toolbar-dropdown-option-active:active, &.ol-cm-toolbar-dropdown-option-active.active':
-        {
-          'background-color':
-            'var(--table-generator-toolbar-dropdown-active-active-background)',
-        },
-
-      '&:hover, &:focus, &:active, &.active': {
-        'box-shadow': 'none',
-      },
-
-      '&[aria-disabled="true"]': {
-        '&:hover, &:focus, &:active, &.active': {
-          'background-color': 'transparent',
-        },
-        color: 'var(--table-generator-toolbar-dropdown-disabled-color)',
-      },
-    },
-
-    '& > hr': {
-      background: 'var(--table-generator-dropdown-divider-color)',
-      margin: '2px 8px',
-      display: 'block',
-      'box-sizing': 'content-box',
-      border: '0',
-      height: '1px',
     },
   },
 

@@ -7,7 +7,7 @@ import { TableSelection } from './table-selection'
 export function Table() {
   const { parsed } = useTableContext()
   const { setSelection } = useTableSelection()
-  const { setDialog } = useTableUI()
+  const { requestCommand } = useTableUI()
   const model = parsed.table
   return (
     <table
@@ -31,7 +31,7 @@ export function Table() {
                           { row: model.rows.length - 1, cell: index }
                         )
                       )
-                      setDialog('width')
+                      requestCommand({ command: 'wrap-text' })
                     }}
                   >
                     {column.size.width}

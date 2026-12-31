@@ -265,6 +265,30 @@
         "command": "latexVisualEditor.table.delete-table",
         "title": "Delete Table",
         "category": "LaTeX Table"
+      },
+      {
+        "command": "latexVisualEditor.heading.text",
+        "title": "Text"
+      },
+      {
+        "command": "latexVisualEditor.heading.part",
+        "title": "Part"
+      },
+      {
+        "command": "latexVisualEditor.heading.chapter",
+        "title": "Chapter"
+      },
+      {
+        "command": "latexVisualEditor.heading.section",
+        "title": "Section"
+      },
+      {
+        "command": "latexVisualEditor.heading.subsection",
+        "title": "Subsection"
+      },
+      {
+        "command": "latexVisualEditor.heading.subsubsection",
+        "title": "Subsubsection"
       }
     ],
     "keybindings": [
@@ -564,6 +588,30 @@
         {
           "command": "latexVisualEditor.table.delete-table",
           "when": "false"
+        },
+        {
+          "command": "latexVisualEditor.heading.text",
+          "when": "false"
+        },
+        {
+          "command": "latexVisualEditor.heading.part",
+          "when": "false"
+        },
+        {
+          "command": "latexVisualEditor.heading.chapter",
+          "when": "false"
+        },
+        {
+          "command": "latexVisualEditor.heading.section",
+          "when": "false"
+        },
+        {
+          "command": "latexVisualEditor.heading.subsection",
+          "when": "false"
+        },
+        {
+          "command": "latexVisualEditor.heading.subsubsection",
+          "when": "false"
         }
       ],
       "webview/context": [
@@ -631,6 +679,36 @@
           "command": "latexVisualEditor.table.delete-table",
           "group": "3_delete@2",
           "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexTable'"
+        },
+        {
+          "command": "latexVisualEditor.heading.text",
+          "group": "1_heading@0",
+          "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexHeading'"
+        },
+        {
+          "command": "latexVisualEditor.heading.part",
+          "group": "1_heading@1",
+          "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexHeading'"
+        },
+        {
+          "command": "latexVisualEditor.heading.chapter",
+          "group": "1_heading@2",
+          "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexHeading'"
+        },
+        {
+          "command": "latexVisualEditor.heading.section",
+          "group": "1_heading@3",
+          "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexHeading'"
+        },
+        {
+          "command": "latexVisualEditor.heading.subsection",
+          "group": "1_heading@4",
+          "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexHeading'"
+        },
+        {
+          "command": "latexVisualEditor.heading.subsubsection",
+          "group": "1_heading@5",
+          "when": "webviewId == 'latexVisualEditor.editor' && webviewSection == 'latexHeading'"
         }
       ],
       "latexVisualEditor.table.align": [

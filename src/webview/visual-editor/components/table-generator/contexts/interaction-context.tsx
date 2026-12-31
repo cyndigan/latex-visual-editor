@@ -735,8 +735,7 @@ export function TableInteractionProvider({
         }
         return
       }
-      if (activeTable !== wrapper || !selectionState ||
-          wrapper.querySelector('.table-generator-dialog-backdrop')) return
+      if (activeTable !== wrapper || !selectionState) return
       const command = event.ctrlKey || event.metaKey
       const lower = event.key.toLowerCase()
       if (command && !event.altKey && (lower === 'b' || lower === 'i')) {
@@ -825,7 +824,7 @@ export function TableInteractionProvider({
       if (wrapper.contains(target)) {
         exitOnMouseUp.current = false
         activeTable = wrapper
-      } else if (!target.closest('.table-generator-dialog-backdrop')) {
+      } else {
         exitOnMouseUp.current = true
       }
     }

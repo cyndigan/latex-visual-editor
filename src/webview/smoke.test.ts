@@ -164,9 +164,8 @@ Text with \textbf{bold} and \(x^2\).
       document.querySelector('.latex-visual-current-line-number')?.textContent
     ).toBe('3')
     expect(
-      (document.querySelector('[data-control="heading"]') as HTMLSelectElement)
-        .value
-    ).toBe('section')
+      document.querySelector('[data-control="heading"]')?.textContent
+    ).toBe('Section ▾')
 
     const boldFrom = initializedText.indexOf('Text with')
     editor.dispatch({

@@ -39,8 +39,7 @@ body {
   background: var(--vscode-editor-background);
 }
 
-#toolbar button,
-#toolbar select {
+#toolbar button {
   min-height: 28px;
   color: var(--vscode-button-secondaryForeground);
   background: var(--vscode-button-secondaryBackground);
@@ -49,8 +48,7 @@ body {
   padding: 3px 8px;
 }
 
-#toolbar button:hover,
-#toolbar select:hover {
+#toolbar button:hover {
   background: var(--vscode-button-secondaryHoverBackground);
 }
 
@@ -66,8 +64,7 @@ body {
   opacity: 0.45;
 }
 
-#toolbar button:focus-visible,
-#toolbar select:focus-visible {
+#toolbar button:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: 1px;
 }
@@ -225,94 +222,6 @@ body {
 .table-generator-cell-input .cm-line { padding: 0; }
 .table-generator-cell-input .cm-editor.cm-editor { outline: none; }
 
-
-.table-generator-dialog-backdrop {
-  position: fixed;
-  z-index: 1000;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  cursor: default;
-  color: var(--vscode-editorWidget-foreground);
-  background: rgb(0 0 0 / 35%);
-  font-family: var(--vscode-font-family);
-}
-
-.table-generator-dialog {
-  box-sizing: border-box;
-  width: min(520px, 100%);
-  max-height: calc(100vh - 48px);
-  padding: 20px;
-  overflow: auto;
-  color: var(--vscode-editorWidget-foreground);
-  background: var(--vscode-editorWidget-background);
-  border: 1px solid var(--vscode-widget-border);
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
-}
-
-.table-generator-dialog h2 {
-  margin: 0 0 16px;
-  font-size: 18px;
-}
-
-.table-generator-dialog h3 {
-  margin: 16px 0 4px;
-  font-size: 14px;
-}
-
-.table-generator-dialog p {
-  margin: 8px 0;
-}
-
-.table-generator-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 20px;
-}
-
-.table-generator-dialog button {
-  padding: 5px 12px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
-  border: 1px solid transparent;
-  border-radius: 3px;
-}
-
-.table-generator-dialog button:hover {
-  background: var(--vscode-button-hoverBackground);
-}
-
-.table-generator-width-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px;
-  gap: 12px;
-}
-
-.table-generator-width-fields label {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.table-generator-width-fields input,
-.table-generator-width-fields select {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 28px;
-  padding: 3px 6px;
-  color: var(--vscode-input-foreground);
-  background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border);
-}
-
-.table-generator-width-help {
-  color: var(--vscode-descriptionForeground);
-  font-size: 12px;
-}
 
 .ol-cm-graphics-edit-button {
   cursor: pointer;
