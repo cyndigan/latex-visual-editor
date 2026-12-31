@@ -1,4 +1,8 @@
 import { reportCursor } from '../../../utils/cursor-location'
+import {
+  tableInUse,
+  tableInUseEffect,
+} from '../../../extensions/visual/selection'
 import { mapOffset } from '../../../utils/map-offset'
 import { isolateHistory } from '@codemirror/commands'
 import { EditorSelection, type SelectionRange } from '@codemirror/state'
@@ -128,6 +132,13 @@ export function TableInteractionProvider({
     [model]
   )
 
+  // Hides the source that shows around the caret while the table is used.
+  const hideSource = useCallback(() => {
+    if (view.state.field(tableInUse, false) === false) {
+      view.dispatch({ effects: tableInUseEffect.of() })
+    }
+  }, [view])
+
   const setSelection = useCallback(
     (next: TableSelection | null) => {
       const exploded = next?.explode(model) ?? null
@@ -141,6 +152,8 @@ export function TableInteractionProvider({
         if (wrapper) persistedSelections.delete(wrapper)
       }
       activeTable = exploded ? wrapperRef.current : null
+      // Not while the pointer is down, as the table would move under it.
+      if (exploded && !pointerStart) hideSource()
       window.dispatchEvent(
         new CustomEvent('table-selection-changed', {
           detail: exploded
@@ -149,10 +162,13 @@ export function TableInteractionProvider({
         })
       )
     },
-    [model, selectedFormatting, selectedText, selectionKey, wrapperRef]
+    [hideSource, model, selectedFormatting, selectedText, selectionKey,
+      wrapperRef]
   )
 
   const keepExpanded = useCallback(() => {
+    // The table stays rendered around a caret that was left behind.
+    if (view.state.field(tableInUse, false)) return
     const range = environment?.table ?? positions.tabular
     const current = view.state.selection.main
     if (current.to < range.from || current.from > range.to) return
@@ -534,8 +550,10 @@ export function TableInteractionProvider({
         })
         startEditing(row, cellIndex, source, source, caret ?? undefined)
       }
+      // After the click was located, as this can move the table.
+      hideSource()
     },
-    [model, setSelection, startEditing, wrapperRef]
+    [hideSource, model, setSelection, startEditing, wrapperRef]
   )
 
   const deleteSelection = useCallback(() => {
@@ -819,7 +837,7 @@ export function TableInteractionProvider({
         draggingRef.current = false
         setDragging(false)
         if (exit) {
-          commitEditing()
+          commitEditing(false)
           setSelection(null)
         }
       })

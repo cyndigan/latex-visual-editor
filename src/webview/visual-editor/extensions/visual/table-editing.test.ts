@@ -152,4 +152,27 @@ C & D \\
     expect(view.dom.querySelector('.ol-cm-math')).toBeNull()
     expect(view.dom.textContent).toContain('\\]')
   })
+
+  it('hides the source around the table when a cell is clicked', () => {
+    const source = String.raw`Text
+
+\begin{table}
+\centering
+\begin{tabular}{ll}
+A & B \\
+\end{tabular}
+\caption{Sample}
+\end{table}
+`
+    open(source)
+    const caret = source.indexOf('Sample')
+    act(() => view.dispatch({ selection: { anchor: caret } }))
+    expect(view.dom.textContent).toContain('\\centering')
+    click(0)
+    expect(view.dom.textContent).not.toContain('\\centering')
+    expect(editedCell()).toBe(0)
+    expect(view.state.selection.main.head).toBe(caret)
+    act(() => view.dispatch({ selection: { anchor: caret } }))
+    expect(view.dom.textContent).toContain('\\centering')
+  })
 })

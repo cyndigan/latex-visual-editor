@@ -164,6 +164,7 @@ describe('TabularWidget', () => {
           doc: { length: 22 },
           selection: { main: { anchor: 0, head: 0 } },
           sliceDoc: () => 'lr',
+          field: () => undefined,
         },
       } as never)
       document.body.append(dom)

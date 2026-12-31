@@ -69,7 +69,10 @@ import { listItemMarker } from './visual-editor/extensions/visual/list-item-mark
 import { markDecorations } from './visual-editor/extensions/visual/mark-decorations'
 import { visualLineNumbers } from './visual-editor/extensions/visual/line-numbers'
 import { pasteHtml } from './visual-editor/extensions/visual/paste-html'
-import { mousedown } from './visual-editor/extensions/visual/selection'
+import {
+  mousedown,
+  tableInUse,
+} from './visual-editor/extensions/visual/selection'
 import {
   mapCursor,
   restoreCursor,
@@ -223,7 +226,7 @@ window.addEventListener('table-mutated', event => {
     const selection = view.state.selection.main
     const intersects =
       range.from <= selection.to && range.to >= selection.from
-    if (intersects) {
+    if (intersects && !view.state.field(tableInUse, false)) {
       const position =
         range.from > 0
           ? range.from - 1
