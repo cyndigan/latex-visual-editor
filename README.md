@@ -4,14 +4,17 @@ A VS Code extension that provides a visual editor for LaTeX documents. It is ins
 
 ![Example screenshot](assets/example-screenshot.png)
 
+## Requirements
+
+A LaTeX compiler is required. [Tectonic](https://tectonic-typesetting.github.io/en-US/)
+is a modern alternative that installs required packages automatically.
+
+Installing [LaTeX Workshop](https://marketplace.visualstudio.com/items?itemName=James-Yu.latex-workshop) VSCode extension is recommended. It adds features such as autocompile and SyncTex support.
+
 ## Usage
 
-Open a `.tex` file and click the eye icon in the editor title bar to toggle the
-visual editor.
-
-Installing [LaTeX Workshop](https://marketplace.visualstudio.com/items?itemName=James-Yu.latex-workshop)
-is recommended. It adds PDF builds, the PDF viewer, and SyncTeX. If you install
-it while VS Code is open, run **Developer: Reload Window**.
+Open a `.tex` file and click the eye icon in the editor title bar, or press
+`Ctrl+E` (`Cmd+E` on macOS), to switch between source and visual editor.
 
 ### SyncTeX
 
@@ -50,4 +53,5 @@ and row or column deletion
 - Preserved selection, cursor position, and editor view
 - SyncTeX navigation through LaTeX Workshop
 - Standard keybindings for find, copy, paste, italic, bold, build, SyncTeX, folding
+- `Ctrl/Cmd+E` to switch between source and visual editor
 

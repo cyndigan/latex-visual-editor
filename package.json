@@ -269,6 +269,12 @@
     ],
     "keybindings": [
       {
+        "command": "latexVisualEditor.toggle",
+        "key": "ctrl+e",
+        "mac": "cmd+e",
+        "when": "resourceExtname == .tex && (editorTextFocus || activeCustomEditorId == latexVisualEditor.editor)"
+      },
+      {
         "command": "latexVisualEditor.consumeShortcut",
         "key": "ctrl+a",
         "mac": "cmd+a",
