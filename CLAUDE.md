@@ -88,6 +88,4 @@ End-to-end tests open a separate VS Code window:
 ```sh
 npm run test:e2e:table-handling:system
 npm run test:e2e:shortcuts
-npm run test:e2e:latex-workshop-shortcuts
-npm run test:e2e:visual-auto-build
 ```
