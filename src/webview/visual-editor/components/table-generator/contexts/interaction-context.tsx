@@ -151,7 +151,10 @@ export function TableInteractionProvider({
         persistedSelectionsByPosition.delete(selectionKey)
         if (wrapper) persistedSelections.delete(wrapper)
       }
-      activeTable = exploded ? wrapperRef.current : null
+      // Every table clears itself on a click outside it, which must not take
+      // the keyboard from the table that was clicked.
+      if (!exploded && activeTable !== wrapper) return
+      activeTable = exploded ? wrapper : null
       // Not while the pointer is down, as the table would move under it.
       if (exploded && !pointerStart) hideSource()
       window.dispatchEvent(
