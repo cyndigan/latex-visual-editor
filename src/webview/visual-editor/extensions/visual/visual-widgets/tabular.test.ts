@@ -291,34 +291,41 @@ describe('TabularWidget', () => {
     expect(cells[0].querySelector('.cm-editor')).toBeNull()
   })
 
-  it('routes global shortcuts only to the active table', () => {
-    const first = createWidget()
-    const second = createWidget()
-    act(() => {
-      second.cells[1].dispatchEvent(
-        new MouseEvent('mousedown', {
-          bubbles: true,
-          button: 0,
-          clientX: 0,
-        })
-      )
-      second.cells[1].dispatchEvent(
-        new MouseEvent('mousemove', {
-          bubbles: true,
-          buttons: 1,
-          clientX: 10,
-        })
-      )
-      second.cells[1].dispatchEvent(
-        new MouseEvent('mouseup', { bubbles: true, button: 0 })
-      )
-    })
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }))
-    })
-    expect(first.dispatches).toHaveLength(0)
-    expect(second.dispatches.at(-1)).toMatchObject({ userEvent: 'delete' })
-  })
+  it.each([0, 1])(
+    'routes global shortcuts only to the active table (table %i)',
+    async active => {
+      const tables = [createWidget(), createWidget()]
+      const cell = tables[active].cells[1]
+      await act(async () => {
+        cell.dispatchEvent(
+          new MouseEvent('mousedown', {
+            bubbles: true,
+            button: 0,
+            clientX: 0,
+          })
+        )
+        cell.dispatchEvent(
+          new MouseEvent('mousemove', {
+            bubbles: true,
+            buttons: 1,
+            clientX: 10,
+          })
+        )
+        cell.dispatchEvent(
+          new MouseEvent('mouseup', { bubbles: true, button: 0 })
+        )
+        // The other table drops its own selection after the button is released.
+        await new Promise(resolve => window.setTimeout(resolve))
+      })
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }))
+      })
+      expect(tables[1 - active].dispatches).toHaveLength(0)
+      expect(tables[active].dispatches.at(-1)).toMatchObject({
+        userEvent: 'delete',
+      })
+    }
+  )
 
   it('unmounts the React table when the widget is destroyed', () => {
     const { dom, widget } = createWidget()

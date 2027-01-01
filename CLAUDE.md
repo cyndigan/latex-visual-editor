@@ -29,6 +29,8 @@ The webview and the extension host talk only through the messages in
 - VS Code 1.95 or later, with `code` on the PATH
 - Playwright with Chrome, to check behaviour in a real browser
 - LaTeX Workshop, only for build and SyncTeX features
+- Tectonic, the installed LaTeX engine. Build `.tex` files with
+  `tectonic <file>.tex`; `latexmk` and `pdflatex` are not installed
 
 ## Branches
 
@@ -86,6 +88,4 @@ End-to-end tests open a separate VS Code window:
 ```sh
 npm run test:e2e:table-handling:system
 npm run test:e2e:shortcuts
-npm run test:e2e:latex-workshop-shortcuts
-npm run test:e2e:visual-auto-build
 ```

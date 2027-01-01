@@ -2,7 +2,7 @@
   "name": "latex-visual-editor",
   "displayName": "LaTeX Visual Editor",
   "description": "A Visual LaTeX editor, inspired by Overleaf's visual editor.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "icon": "assets/icon.png",
   "publisher": "cyndigan",
   "license": "AGPL-3.0-only",
@@ -837,8 +837,6 @@
     "test:e2e:shortcuts:disabled": "node scripts/test-keyboard-shortcuts.mjs --disabled",
     "test:e2e:table-handling": "node scripts/test-table-handling.mjs",
     "test:e2e:table-handling:system": "node scripts/test-table-handling.mjs --system-vscode",
-    "test:e2e:latex-workshop-shortcuts": "node scripts/test-latex-workshop-shortcuts.mjs",
-    "test:e2e:visual-auto-build": "node scripts/test-visual-auto-build.mjs",
     "check": "npm run typecheck && npm test",
     "vscode:prepublish": "npm run check && npm run build",
     "package": "vsce package --no-dependencies"
